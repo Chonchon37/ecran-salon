@@ -33,7 +33,7 @@ const FLUX_TR = 'https://data.filbleu.fr/ws-tr/gtfs-rt/opendata/trip-updates';
 const FLUX_ALERTES = 'https://data.filbleu.fr/ws-tr/gtfs-rt/opendata/service-alerts';
 const FLUX_INCIDENTS = 'https://www.filbleu.fr/rss-incident.xml';   // l'info trafic du site filbleu.fr (travaux, déviations…)
 const CACHE_SECONDES = 30;   // les écrans redemandent toutes les 30 s
-const VERSION = '65';   // à changer à chaque mise à jour du code : vide les caches
+const VERSION = '66';   // à changer à chaque mise à jour du code : vide les caches
 
 // Horaires prévus, format compact : "jours" = n° de grille pour chaque jour depuis "debut",
 // chaque ligne "g=" = minutes depuis minuit, écrites en écarts successifs.
@@ -1201,7 +1201,7 @@ async function executerActions(env, liste) {
 /* ---------- Musique : enceintes Google (intégration Cast de Home Assistant), Spotify compris ---------- */
 const TPL_MUSIQUE = "{% set so = integration_entities('sonos') %}{% set ns = namespace(o=[]) %}{% for s in states.media_player %}{% if s.state not in ['unavailable', 'unknown'] or s.attributes.get('friendly_name') %}" +
   "{% set a = s.attributes %}{% set ns.o = ns.o + [{'id': s.entity_id, 'nom': a.get('friendly_name'), 'etat': s.state, 'titre': a.get('media_title'), " +
-  "'artiste': a.get('media_artist') or a.get('media_album_artist'), 'app': a.get('app_name') or a.get('source'), 'sonos': s.entity_id in so, 'volume': a.get('volume_level'), 'image': a.get('entity_picture'), " +
+  "'artiste': a.get('media_artist') or a.get('media_album_artist'), 'app': a.get('app_name') or a.get('source'), 'sonos': s.entity_id in so, 'tv': (a.get('source') in ['TV', 'HDMI', 'Optical', 'Optique']) or ('htastream' in (a.get('media_content_id') or '')), 'volume': a.get('volume_level'), 'image': a.get('entity_picture'), " +
   "'duree': a.get('media_duration'), 'position': a.get('media_position'), " +
   "'majPos': (as_timestamp(a.get('media_position_updated_at')) if a.get('media_position_updated_at') else none)}] %}{% endif %}{% endfor %}{{ ns.o | tojson }}";
 const PRINCIPALE_MUSIQUE = 'media_player.maison';
@@ -1227,7 +1227,7 @@ async function construireMusique(env) {
   const lecteurs = L.map(x => {
     let v = null;
     if (x.image) { E(env).IMAGES_MUSIQUE[x.id] = x.image; const m = /[?&]cache=([^&]+)/.exec(x.image); v = m ? m[1] : String(x.titre || '').length + '-' + (x.titre || ''); }
-    return { id: x.id, nom: x.nom || x.id, sonos: !!x.sonos, etat: x.etat, titre: x.titre || '', artiste: x.artiste || '', app: x.app || '', volume: x.id === PRINCIPALE_MUSIQUE && volMaison !== null ? Math.round(volMaison * 100) : (typeof x.volume === 'number' ? Math.round(x.volume * 100) : null),
+    return { id: x.id, nom: x.nom || x.id, sonos: !!x.sonos, tv: !!x.tv, etat: x.etat, titre: x.titre || '', artiste: x.artiste || '', app: x.app || '', volume: x.id === PRINCIPALE_MUSIQUE && volMaison !== null ? Math.round(volMaison * 100) : (typeof x.volume === 'number' ? Math.round(x.volume * 100) : null),
       image: v, duree: x.duree || 0, position: x.position || 0, majPos: x.majPos ? Math.round(x.majPos * 1000) : 0 };
   });
   lecteurs.sort((a, b) => a.nom.localeCompare(b.nom, 'fr'));

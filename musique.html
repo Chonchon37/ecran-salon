@@ -454,6 +454,8 @@ function ordonner(M){
   M.lecteurs.sort(function(a, b){ return (a.id === PRINCIPALE ? 0 : 1) - (b.id === PRINCIPALE ? 0 : 1) || (a.nom < b.nom ? -1 : a.nom > b.nom ? 1 : 0); });
   M.ordonne = true;
 }
+// La barre de son Sonos qui diffuse le son de la télé : ce n'est pas de la musique
+function estTele(l){ return !!(l && (l.tv || /^(tv|t[ée]l[ée]vision|hdmi)$/i.test(l.titre || '') || /^(tv|hdmi)$/i.test(l.app || ''))); }
 function actif(){
   var M = D(); if (!M || !M.lecteurs.length) return null;
   ordonner(M);
@@ -462,7 +464,7 @@ function actif(){
   if (choisi) for (i = 0; i < L.length; i++) if (L[i].id === choisi) return L[i];
   // ce qui joue d'abord (la principale en priorité), sinon la principale
   if (P && P.etat === 'playing' && P.titre) return P;
-  for (i = 0; i < L.length; i++) if (L[i].etat === 'playing') return L[i];
+  for (i = 0; i < L.length; i++) if (L[i].etat === 'playing' && !estTele(L[i])) return L[i];
   if (P && P.etat === 'paused' && P.titre) return P;
   for (i = 0; i < L.length; i++) if (L[i].etat === 'paused' && L[i].titre) return L[i];
   return P || L[0];
@@ -555,7 +557,7 @@ var maisonJoue = null;
 function signalerMaison(){
   var L = donnees ? donnees.lecteurs : [], joue = false;
   // Maison ou n'importe quelle autre enceinte (Sonos…) qui joue de la musique ; pas le son de la télé sur la barre de son
-  for (var i = 0; i < L.length; i++) if (L[i].etat === 'playing' && L[i].titre && !/^tv$|t[ée]l[ée]vision|hdmi/i.test(L[i].titre + ' ' + (L[i].app || ''))) joue = true;
+  for (var i = 0; i < L.length; i++) if (L[i].etat === 'playing' && L[i].titre && !estTele(L[i])) joue = true;
   if (joue !== maisonJoue && window.parent !== window) { try { window.parent.postMessage({ type: 'musiqueMaison', value: joue }, '*'); } catch (err) {} }
   if (maisonJoue && !joue) setTimeout(charger, 2000);   // arrêt vu : on revérifie vite, l'écran attend 5 s avant de quitter la musique
   maisonJoue = joue;

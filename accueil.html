@@ -1651,7 +1651,7 @@ function lecteurActif(M){
   if (lecteurChoisi) for (i = 0; i < L.length; i++) if (L[i].id === lecteurChoisi) return L[i];
   // ce qui joue d'abord (la principale en priorité), sinon la principale
   if (P && P.etat === 'playing' && P.titre) return P;
-  for (i = 0; i < L.length; i++) if (L[i].etat === 'playing') return L[i];
+  for (i = 0; i < L.length; i++) if (L[i].etat === 'playing' && !L[i].tv && !/^tv$/i.test(L[i].titre || '')) return L[i];
   if (P && P.etat === 'paused' && P.titre) return P;
   for (i = 0; i < L.length; i++) if (L[i].etat === 'paused' && L[i].titre) return L[i];
   return P || L[0];
