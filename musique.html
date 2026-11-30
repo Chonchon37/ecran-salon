@@ -550,11 +550,12 @@ function charger(){
   xhr.onload = function(){ var j = null; try { j = JSON.parse(xhr.responseText); } catch (err) {} if (xhr.status === 200 && j && j.lecteurs) { var avant = donnees && donnees.absent; garderVolumes(j); donnees = j; if (avant && !j.absent) liens = null; dessiner(); signalerMaison(); } };
   xhr.send();
 }
-// Prévient l'écran quand « Maison » joue : il garde alors l'onglet Musique affiché
+// Prévient l'écran quand de la musique joue (Maison ou une autre enceinte) : il garde alors l'onglet Musique affiché
 var maisonJoue = null;
 function signalerMaison(){
   var L = donnees ? donnees.lecteurs : [], joue = false;
-  for (var i = 0; i < L.length; i++) if (L[i].id === PRINCIPALE && L[i].etat === 'playing' && L[i].titre) joue = true;
+  // Maison ou n'importe quelle autre enceinte (Sonos…) qui joue de la musique ; pas le son de la télé sur la barre de son
+  for (var i = 0; i < L.length; i++) if (L[i].etat === 'playing' && L[i].titre && !/^tv$|t[ée]l[ée]vision|hdmi/i.test(L[i].titre + ' ' + (L[i].app || ''))) joue = true;
   if (joue !== maisonJoue && window.parent !== window) { try { window.parent.postMessage({ type: 'musiqueMaison', value: joue }, '*'); } catch (err) {} }
   if (maisonJoue && !joue) setTimeout(charger, 2000);   // arrêt vu : on revérifie vite, l'écran attend 5 s avant de quitter la musique
   maisonJoue = joue;
@@ -630,7 +631,7 @@ var VOL_VOULU = {};
 function retenirVolume(A, v){
   var fin = Date.now() + 12000, L = D().lecteurs, i;
   VOL_VOULU[A.id] = { v: v, fin: fin };
-  if (A.id === PRINCIPALE) for (i = 0; i < L.length; i++) if (L[i].volume !== null && L[i].volume !== undefined) VOL_VOULU[L[i].id] = { v: v, fin: fin };
+  if (A.id === PRINCIPALE) for (i = 0; i < L.length; i++) if (!L[i].sonos && L[i].volume !== null && L[i].volume !== undefined) VOL_VOULU[L[i].id] = { v: v, fin: fin };
 }
 function garderVolumes(j){
   var t = Date.now();
@@ -650,7 +651,7 @@ document.addEventListener('change', function(e){
   if (A) {
     A.volume = parseInt(e.target.value, 10);
     // Maison est l'enceinte maître : les autres prennent le même volume
-    if (A.id === PRINCIPALE) { var L = D().lecteurs; for (var i = 0; i < L.length; i++) L[i].volume = A.volume; }
+    if (A.id === PRINCIPALE) { var L = D().lecteurs; for (var i = 0; i < L.length; i++) if (!L[i].sonos) L[i].volume = A.volume; }
     retenirVolume(A, A.volume);
     envoyer({ action: 'volume', id: A.id, valeur: A.volume }); dessiner();
   }
@@ -666,7 +667,7 @@ document.addEventListener('click', function(e){
   v = Math.max(0, Math.min(100, v));
   if (v === A.volume) return;
   A.volume = v;
-  if (A.id === PRINCIPALE) { var L = D().lecteurs; for (var i = 0; i < L.length; i++) L[i].volume = v; }
+  if (A.id === PRINCIPALE) { var L = D().lecteurs; for (var i = 0; i < L.length; i++) if (!L[i].sonos) L[i].volume = v; }
   retenirVolume(A, v);
   regleVolume = true;   // pas de redessin complet pendant les appuis
   if ($('vol')) $('vol').value = v;

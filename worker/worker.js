@@ -33,7 +33,7 @@ const FLUX_TR = 'https://data.filbleu.fr/ws-tr/gtfs-rt/opendata/trip-updates';
 const FLUX_ALERTES = 'https://data.filbleu.fr/ws-tr/gtfs-rt/opendata/service-alerts';
 const FLUX_INCIDENTS = 'https://www.filbleu.fr/rss-incident.xml';   // l'info trafic du site filbleu.fr (travaux, déviations…)
 const CACHE_SECONDES = 30;   // les écrans redemandent toutes les 30 s
-const VERSION = '64';   // à changer à chaque mise à jour du code : vide les caches
+const VERSION = '65';   // à changer à chaque mise à jour du code : vide les caches
 
 // Horaires prévus, format compact : "jours" = n° de grille pour chaque jour depuis "debut",
 // chaque ligne "g=" = minutes depuis minuit, écrites en écarts successifs.
@@ -1227,7 +1227,7 @@ async function construireMusique(env) {
   const lecteurs = L.map(x => {
     let v = null;
     if (x.image) { E(env).IMAGES_MUSIQUE[x.id] = x.image; const m = /[?&]cache=([^&]+)/.exec(x.image); v = m ? m[1] : String(x.titre || '').length + '-' + (x.titre || ''); }
-    return { id: x.id, nom: x.nom || x.id, etat: x.etat, titre: x.titre || '', artiste: x.artiste || '', app: x.app || '', volume: x.id === PRINCIPALE_MUSIQUE && volMaison !== null ? Math.round(volMaison * 100) : (typeof x.volume === 'number' ? Math.round(x.volume * 100) : null),
+    return { id: x.id, nom: x.nom || x.id, sonos: !!x.sonos, etat: x.etat, titre: x.titre || '', artiste: x.artiste || '', app: x.app || '', volume: x.id === PRINCIPALE_MUSIQUE && volMaison !== null ? Math.round(volMaison * 100) : (typeof x.volume === 'number' ? Math.round(x.volume * 100) : null),
       image: v, duree: x.duree || 0, position: x.position || 0, majPos: x.majPos ? Math.round(x.majPos * 1000) : 0 };
   });
   lecteurs.sort((a, b) => a.nom.localeCompare(b.nom, 'fr'));
