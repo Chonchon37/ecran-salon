@@ -33,7 +33,7 @@ const FLUX_TR = 'https://data.filbleu.fr/ws-tr/gtfs-rt/opendata/trip-updates';
 const FLUX_ALERTES = 'https://data.filbleu.fr/ws-tr/gtfs-rt/opendata/service-alerts';
 const FLUX_INCIDENTS = 'https://www.filbleu.fr/rss-incident.xml';   // l'info trafic du site filbleu.fr (travaux, déviations…)
 const CACHE_SECONDES = 30;   // les écrans redemandent toutes les 30 s
-const VERSION = '68';   // à changer à chaque mise à jour du code : vide les caches
+const VERSION = '69';   // à changer à chaque mise à jour du code : vide les caches
 
 // Horaires prévus, format compact : "jours" = n° de grille pour chaque jour depuis "debut",
 // chaque ligne "g=" = minutes depuis minuit, écrites en écarts successifs.
@@ -1034,7 +1034,7 @@ async function construireMaison(env) {
 async function interieur(env, id) {
   if (!id) return null;
   const hum = id.replace(/_temp(erature)?$/, '_humidity');
-  const tpl = "{{ {'t': states('" + id + "'), 'h': (states('" + hum + "') if '" + hum + "' != '" + id + "' else 'unknown'), 'maj': as_timestamp(states." + id + ".last_updated) if states." + id + " else none} | tojson }}";
+  const tpl = "{% set e = states['" + id + "'] %}{{ {'t': states('" + id + "'), 'h': (states('" + hum + "') if '" + hum + "' != '" + id + "' else 'unknown'), 'maj': (as_timestamp(e.last_updated) if e else none)} | tojson }}";
   try {
     const r = await fetch(haUrl(env, '/api/template'), { method: 'POST', headers: { Authorization: 'Bearer ' + env.HA_TOKEN, 'Content-Type': 'application/json' }, body: JSON.stringify({ template: tpl }) });
     if (!r.ok) return null;
