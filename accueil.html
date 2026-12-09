@@ -816,7 +816,7 @@ function annivDuJour(now){
 function dateInterieur(){
   var i = interieurOk(); if (!i) return '';
   return '<div class="date-int" data-p="3"><svg viewBox="0 0 24 24"><path d="M3 11l9-7 9 7"/><path d="M5 10v10h14V10"/></svg><b>' +
-    String(i.temp.toFixed(1)).replace('.', ',') + '°</b>à l\'intérieur' + (i.humidite != null ? '<small>· ' + i.humidite + ' %</small>' : '') + '</div>';
+    String(i.temp.toFixed(1)).replace('.', ',') + '°</b>' + (i.humidite != null ? '<small>· ' + i.humidite + ' %</small>' : '') + '</div>';
 }
 function tuileDate(T, now){
   var h = now.getHours();
