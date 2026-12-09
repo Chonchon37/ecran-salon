@@ -33,7 +33,7 @@ const FLUX_TR = 'https://data.filbleu.fr/ws-tr/gtfs-rt/opendata/trip-updates';
 const FLUX_ALERTES = 'https://data.filbleu.fr/ws-tr/gtfs-rt/opendata/service-alerts';
 const FLUX_INCIDENTS = 'https://www.filbleu.fr/rss-incident.xml';   // l'info trafic du site filbleu.fr (travaux, déviations…)
 const CACHE_SECONDES = 30;   // les écrans redemandent toutes les 30 s
-const VERSION = '66';   // à changer à chaque mise à jour du code : vide les caches
+const VERSION = '67';   // à changer à chaque mise à jour du code : vide les caches
 
 // Horaires prévus, format compact : "jours" = n° de grille pour chaque jour depuis "debut",
 // chaque ligne "g=" = minutes depuis minuit, écrites en écarts successifs.
@@ -1029,8 +1029,41 @@ async function construireMaison(env) {
   E(env).MAISON_MEMO = { t: Date.now(), res: res };
   return res;
 }
-async function construireMaisonFrais(env) {
-  const R = await lireReglages(env), etats = await etatsUtiles(env, R.reglages.maison.modes, R.reglages.maison.lumieres);
+// Un mode choisi dans l'admin a disparu de Home Assistant (automatisation recréée, ex. all_apero_v2 → apero_v3) :
+// on cherche une automatisation ou une scène du même nom (« [ALL] Apéro » ≈ « Apéro ») et on met les réglages à jour
+async function reparerModes(env, R, absents) {
+  if (Date.now() - (E(env).REPARE_MODES_T || 0) < 10 * 60000) return false;
+  E(env).REPARE_MODES_T = Date.now();
+  const tpl = "{% set ns = namespace(o=[]) %}{% for s in states.automation | list + states.scene | list + states.script | list %}{% set ns.o = ns.o + [[s.entity_id, s.attributes.get('friendly_name') or '']] %}{% endfor %}{{ ns.o | tojson }}";
+  let L = [];
+  try {
+    const r = await fetch(haUrl(env, '/api/template'), { method: 'POST', headers: { Authorization: 'Bearer ' + env.HA_TOKEN, 'Content-Type': 'application/json' }, body: JSON.stringify({ template: tpl }) });
+    if (r.ok) L = JSON.parse(await r.text());
+  } catch (e) { return false; }
+  const simple = t => nomSimple(String(t || '').replace(/\[[^\]]*\]/g, ''));
+  const M = R.reglages.maison;
+  let change = false;
+  for (const id of absents) {
+    const cible = simple(M.noms[id] || id.split('.')[1].replace(/^(all|tous)_/, '').replace(/_v\d+$/, '').replace(/_/g, ' '));
+    if (!cible) continue;
+    const cands = L.filter(x => simple(x[1]) === cible && M.modes.indexOf(x[0]) < 0);
+    // plusieurs candidats : on préfère celui qui touche toute la maison ([ALL])
+    const c = cands.length === 1 ? cands[0] : cands.find(x => /^\[(all|tous)\]/i.test(x[1]));
+    if (!c) continue;
+    M.modes = M.modes.map(x => x === id ? c[0] : x);
+    if (M.noms[id]) { M.noms[c[0]] = M.noms[id]; delete M.noms[id]; }
+    change = true;
+  }
+  if (change) await ecrireReglages(env, R.reglages).catch(() => null);
+  return change;
+}
+async function construireMaisonFrais(env, deja) {
+  let R = await lireReglages(env), etats = await etatsUtiles(env, R.reglages.maison.modes, R.reglages.maison.lumieres);
+  if (!deja) {
+    const vus = {}; for (const e of etats) vus[e.entity_id] = 1;
+    const absents = R.reglages.maison.modes.filter(id => !id.startsWith('special.') && !vus[id]);
+    if (absents.length && await reparerModes(env, R, absents)) return construireMaisonFrais(env, true);
+  }
   const parId = {}; for (const e of etats) parId[e.entity_id] = e;
   const choix = R.reglages.maison;
   let lumieres;
