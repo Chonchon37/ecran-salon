@@ -48,6 +48,11 @@ body{color:var(--ink);font-family:Figtree,Roboto,"Segoe UI",Arial,sans-serif;fon
 .l2 .greet,.l3 .greet,.l4 .greet{font-size:68px}
 .date{font-size:26px;font-weight:500;margin-top:10px}
 .l2 .date,.l3 .date,.l4 .date{font-size:30px}
+.date-int{display:flex;align-items:center;margin-top:8px;flex:none;font-size:22px;color:var(--muted);white-space:nowrap}
+.date-int svg{flex:none;width:24px;height:24px;margin-right:8px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.date-int b{color:var(--ink);font-weight:700;margin-right:7px}
+.date-int small{font-size:18px;margin-left:7px}
+.demi .date-int{margin:0 0 0 16px;font-size:19px}
 .date-meteo{display:flex;align-items:center;margin-top:8px;flex:none}
 .date-meteo span{font-family:Fraunces,"Bricolage Grotesque",Figtree,Arial,sans-serif;font-size:34px;font-weight:600;margin-left:6px;letter-spacing:-.02em}
 .date-meteo small{font-size:18px;color:var(--muted);margin-left:12px}
@@ -123,7 +128,6 @@ body{color:var(--ink);font-family:Figtree,Roboto,"Segoe UI",Arial,sans-serif;fon
 .wl-bas .wl-pluie{flex:0 1 auto;min-width:0}
 .wl-bas .wl-pluie .alert{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .wl-bas .wl-pluie .alert svg{display:inline-block;vertical-align:-4px;margin-right:8px}
-.wl-bas .wl-intp{flex:none;margin-left:10px}
 /* Grande tuile météo */
 .wg-haut{display:flex;align-items:center;flex:none}
 .wg-temp{display:flex;align-items:center;flex:none}
@@ -808,13 +812,19 @@ function annivDuJour(now){
   }
   return html;
 }
+// Température intérieure sous la date (capteur Home Assistant choisi dans l'admin)
+function dateInterieur(){
+  var i = interieurOk(); if (!i) return '';
+  return '<div class="date-int" data-p="3"><svg viewBox="0 0 24 24"><path d="M3 11l9-7 9 7"/><path d="M5 10v10h14V10"/></svg><b>' +
+    String(i.temp.toFixed(1)).replace('.', ',') + '°</b>à l\'intérieur' + (i.humidite != null ? '<small>· ' + i.humidite + ' %</small>' : '') + '</div>';
+}
 function tuileDate(T, now){
   var h = now.getHours();
   T.className += ' nu';
   // L'heure est ici (la barre du bas la masque tant que l'accueil l'affiche)
   T.innerHTML = '<div class="heure h" id="heureAcc">' + pad(h) + '<span class="dp">:</span>' + pad(now.getMinutes()) + '</div>' +
     '<div class="date">' + majuscule(JOURS[now.getDay()]) + ' ' + now.getDate() + ' ' + MOIS[now.getMonth()] + (prive() ? mentionPerime() : ' <span class="demo">exemple</span>') + '</div>' +
-    annivDuJour(now) + rappelDechets(now) +
+    dateInterieur() + annivDuJour(now) + rappelDechets(now) +
     (VISIBLES.meteo ? '' : meteoActuelle(now)) +   // pas de doublon si la tuile Météo est déjà à l'écran
     (MESSAGE ? '<div class="msg" data-p="3">' + echapper(MESSAGE) + '</div>' : '');
   taillerParPriorite(T);
@@ -837,16 +847,6 @@ function interieurOk(){
   var i = maisonReelle && maisonReelle.interieur;
   return i && typeof i.temp === 'number' && (!i.maj || Date.now() - i.maj < 3 * 3600000) ? i : null;
 }
-function ligneInterieur(){
-  var i = interieurOk(); if (!i) return '';
-  return '<div class="wl-int"><svg viewBox="0 0 24 24"><path d="M3 11l9-7 9 7"/><path d="M5 10v10h14V10"/></svg><b>' + String(i.temp.toFixed(1)).replace('.', ',') + '°</b>intérieur' + (i.humidite != null ? ' · ' + i.humidite + ' %' : '') + '</div>';
-}
-// Tuile large : l'intérieur en pastille à côté de la pluie (la colonne de gauche n'a pas la hauteur)
-function piluleInterieur(){
-  var i = interieurOk(); if (!i) return '';
-  return '<div class="wl-pluie wl-intp"><div class="alert"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11l9-7 9 7"/><path d="M5 10v10h14V10"/></svg>' +
-    String(i.temp.toFixed(1)).replace('.', ',') + '° intérieur' + (i.humidite != null ? ' · ' + i.humidite + ' %' : '') + '</div></div>';
-}
 function tuileMeteoLarge(T, now, l){
   T.className += ' lien wx-l1'; T.setAttribute('data-page', 'meteo');
   var c = meteo.current, D = meteo.daily, demain = demainDabord(now) || (now.getHours() < 5 && !momentActif(now));
@@ -855,7 +855,7 @@ function tuileMeteoLarge(T, now, l){
         '<div class="wl-lib h">' + libelleMeteo(c.weather_code, c.is_day === 1) + '</div>' +
         '<div class="wl-det">' + Math.round(D.temperature_2m_min[0]) + '° / <b>' + Math.round(D.temperature_2m_max[0]) + '°</b> · ressenti ' + Math.round(c.apparent_temperature) + '°</div></div>' +
       '<div class="wl-courbe"></div>' +
-    '</div><div class="wl-bas">' + texteVigi() + '<div class="wl-pluie">' + textePluie(now) + '</div>' + piluleInterieur() + '</div>';
+    '</div><div class="wl-bas">' + texteVigi() + '<div class="wl-pluie">' + textePluie(now) + '</div></div>';
   var zone = T.querySelector('.wl-courbe'), W = zone.clientWidth, Hc = zone.clientHeight;
   var cb = courbe(serieHeures(now, Math.min(12, Math.max(6, Math.floor(W / 46))), demain), W, Hc, !demain), jj = joursPrevus(Math.max(3, Math.min(6, Math.floor(W / 92))), Hc >= 140 ? 44 : 36);
   var vv = coucheVigi();
@@ -1193,15 +1193,14 @@ function tuileMeteo(T, now, l, h){
       puces = '<div class="wx-puces" data-p="5">' +
         '<span><b>Ressenti</b> ' + Math.round(cur.apparent_temperature) + '°</span>' +
         '<span><b>Vent</b> ' + Math.round(cur.wind_speed_10m) + ' km/h ' + ['N', 'NE', 'E', 'SE', 'S', 'SO', 'O', 'NO'][Math.round(cur.wind_direction_10m / 45) % 8] + '</span>' +
-        '<span><b>Humidité</b> ' + Math.round(cur.relative_humidity_2m) + ' %</span>' +
-        (interieurOk() ? '<span><b>Intérieur</b> ' + String(interieurOk().temp.toFixed(1)).replace('.', ',') + '°' + (interieurOk().humidite != null ? ' · ' + interieurOk().humidite + ' %' : '') + '</span>' : '') + '</div>';
+        '<span><b>Humidité</b> ' + Math.round(cur.relative_humidity_2m) + ' %</span></div>';
     }
     gauche = '<div class="wx-haut' + (h < 2 ? ' compact' : '') + '"><div class="wx-gauche"><div class="wx-main">' + iconeMeteo(code, jour, h < 2 ? 84 : 112) + '<div class="wx-temp h">' + temp + '°</div></div>' +
       '<div class="wx-hl">Max ' + max + '° · Min ' + min + '°</div></div>' +
       '<div class="wx-cote">' + puces + texteVigi() + '<div data-p="3">' + textePluie(now) + '</div></div></div>';
   } else {
     gauche = '<div class="wx-gauche"><div class="wx-main">' + iconeMeteo(code, jour, petit || large ? 84 : 112) + '<div class="wx-temp h">' + temp + '°</div></div>' +
-      '<div class="wx-hl">Max ' + max + '° · Min ' + min + '°</div>' + ligneInterieur() + texteVigi() + '<div data-p="3">' + textePluie(now) + '</div></div>';
+      '<div class="wx-hl">Max ' + max + '° · Min ' + min + '°</div>' + texteVigi() + '<div data-p="3">' + textePluie(now) + '</div></div>';
   }
   var mini;
   if (!jp && meteo && meteo.daily && meteo.daily.time) {
