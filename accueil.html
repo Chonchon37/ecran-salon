@@ -123,6 +123,7 @@ body{color:var(--ink);font-family:Figtree,Roboto,"Segoe UI",Arial,sans-serif;fon
 .wl-bas .wl-pluie{flex:0 1 auto;min-width:0}
 .wl-bas .wl-pluie .alert{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .wl-bas .wl-pluie .alert svg{display:inline-block;vertical-align:-4px;margin-right:8px}
+.wl-bas .wl-intp{flex:none;margin-left:10px}
 /* Grande tuile météo */
 .wg-haut{display:flex;align-items:center;flex:none}
 .wg-temp{display:flex;align-items:center;flex:none}
@@ -840,15 +841,21 @@ function ligneInterieur(){
   var i = interieurOk(); if (!i) return '';
   return '<div class="wl-int"><svg viewBox="0 0 24 24"><path d="M3 11l9-7 9 7"/><path d="M5 10v10h14V10"/></svg><b>' + String(i.temp.toFixed(1)).replace('.', ',') + '°</b>intérieur' + (i.humidite != null ? ' · ' + i.humidite + ' %' : '') + '</div>';
 }
+// Tuile large : l'intérieur en pastille à côté de la pluie (la colonne de gauche n'a pas la hauteur)
+function piluleInterieur(){
+  var i = interieurOk(); if (!i) return '';
+  return '<div class="wl-pluie wl-intp"><div class="alert"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11l9-7 9 7"/><path d="M5 10v10h14V10"/></svg>' +
+    String(i.temp.toFixed(1)).replace('.', ',') + '° intérieur' + (i.humidite != null ? ' · ' + i.humidite + ' %' : '') + '</div></div>';
+}
 function tuileMeteoLarge(T, now, l){
   T.className += ' lien wx-l1'; T.setAttribute('data-page', 'meteo');
   var c = meteo.current, D = meteo.daily, demain = demainDabord(now) || (now.getHours() < 5 && !momentActif(now));
   T.innerHTML = '<div class="wl-haut">' +
       '<div class="wl-g"><div class="wg-temp">' + iconeMeteo(c.weather_code, c.is_day === 1, 68) + '<span class="h">' + Math.round(c.temperature_2m) + '°</span></div>' +
         '<div class="wl-lib h">' + libelleMeteo(c.weather_code, c.is_day === 1) + '</div>' +
-        '<div class="wl-det">' + Math.round(D.temperature_2m_min[0]) + '° / <b>' + Math.round(D.temperature_2m_max[0]) + '°</b> · ressenti ' + Math.round(c.apparent_temperature) + '°</div>' + ligneInterieur() + '</div>' +
+        '<div class="wl-det">' + Math.round(D.temperature_2m_min[0]) + '° / <b>' + Math.round(D.temperature_2m_max[0]) + '°</b> · ressenti ' + Math.round(c.apparent_temperature) + '°</div></div>' +
       '<div class="wl-courbe"></div>' +
-    '</div><div class="wl-bas">' + texteVigi() + '<div class="wl-pluie">' + textePluie(now) + '</div></div>';
+    '</div><div class="wl-bas">' + texteVigi() + '<div class="wl-pluie">' + textePluie(now) + '</div>' + piluleInterieur() + '</div>';
   var zone = T.querySelector('.wl-courbe'), W = zone.clientWidth, Hc = zone.clientHeight;
   var cb = courbe(serieHeures(now, Math.min(12, Math.max(6, Math.floor(W / 46))), demain), W, Hc, !demain), jj = joursPrevus(Math.max(3, Math.min(6, Math.floor(W / 92))), Hc >= 140 ? 44 : 36);
   var vv = coucheVigi();
