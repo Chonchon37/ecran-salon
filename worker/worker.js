@@ -33,7 +33,7 @@ const FLUX_TR = 'https://data.filbleu.fr/ws-tr/gtfs-rt/opendata/trip-updates';
 const FLUX_ALERTES = 'https://data.filbleu.fr/ws-tr/gtfs-rt/opendata/service-alerts';
 const FLUX_INCIDENTS = 'https://www.filbleu.fr/rss-incident.xml';   // l'info trafic du site filbleu.fr (travaux, déviations…)
 const CACHE_SECONDES = 30;   // les écrans redemandent toutes les 30 s
-const VERSION = '67';   // à changer à chaque mise à jour du code : vide les caches
+const VERSION = '68';   // à changer à chaque mise à jour du code : vide les caches
 
 // Horaires prévus, format compact : "jours" = n° de grille pour chaque jour depuis "debut",
 // chaque ligne "g=" = minutes depuis minuit, écrites en écarts successifs.
@@ -914,6 +914,7 @@ function nettoyerReglages(r) {
   res.maison = {
     lumieres: (Array.isArray(ma.lumieres) ? ma.lumieres : []).filter(x => /^light\.[a-z0-9_]+$/.test(x)).slice(0, 8),
     eteindre: (Array.isArray(ma.eteindre) ? ma.eteindre : []).filter(x => /^light\.[a-z0-9_]+$/.test(x)).slice(0, 30),
+    capteur: typeof ma.capteur === 'string' && /^sensor\.[a-z0-9_]+$/.test(ma.capteur.trim()) ? ma.capteur.trim() : '',
     modes: (Array.isArray(ma.modes) ? ma.modes : D.maison.modes).filter(x => /^(automation|scene|script)\.[a-z0-9_]+$/.test(x) || x === 'special.tout_eteindre').slice(0, 5),
     noms: {}
   };
@@ -1029,6 +1030,19 @@ async function construireMaison(env) {
   E(env).MAISON_MEMO = { t: Date.now(), res: res };
   return res;
 }
+// Température (et humidité, si un capteur voisin « _humidity » existe) de l'intérieur, choisie dans l'admin
+async function interieur(env, id) {
+  if (!id) return null;
+  const hum = id.replace(/_temp(erature)?$/, '_humidity');
+  const tpl = "{{ {'t': states('" + id + "'), 'h': (states('" + hum + "') if '" + hum + "' != '" + id + "' else 'unknown'), 'maj': as_timestamp(states." + id + ".last_updated) if states." + id + " else none} | tojson }}";
+  try {
+    const r = await fetch(haUrl(env, '/api/template'), { method: 'POST', headers: { Authorization: 'Bearer ' + env.HA_TOKEN, 'Content-Type': 'application/json' }, body: JSON.stringify({ template: tpl }) });
+    if (!r.ok) return null;
+    const j = JSON.parse(await r.text()), t = parseFloat(j.t), h = parseFloat(j.h);
+    if (isNaN(t)) return null;
+    return { temp: Math.round(t * 10) / 10, humidite: isNaN(h) ? null : Math.round(h), maj: j.maj ? Math.round(j.maj * 1000) : null };
+  } catch (e) { return null; }
+}
 // Un mode choisi dans l'admin a disparu de Home Assistant (automatisation recréée, ex. all_apero_v2 → apero_v3) :
 // on cherche une automatisation ou une scène du même nom (« [ALL] Apéro » ≈ « Apéro ») et on met les réglages à jour
 async function reparerModes(env, R, absents) {
@@ -1080,7 +1094,7 @@ async function construireMaisonFrais(env, deja) {
     const t = e && e.attributes && (e.attributes.last_triggered || (id.startsWith('scene.') && e.state !== 'unknown' ? e.state : null));
     scenes.push({ id: id, nom: choix.noms[id] || NOM_SPECIAL[id] || e.attributes.friendly_name || id, derniere: t ? Date.parse(t) || null : null });
   }
-  return { maj: Date.now(), lumieres: lumieres, scenes: scenes };
+  return { maj: Date.now(), lumieres: lumieres, scenes: scenes, interieur: await interieur(env, choix.capteur) };
 }
 /* Vigilance Météo-France, lue dans Home Assistant (intégration Météo-France : capteur « … Weather alert ») */
 const COULEURS_VIGI = { vert: 1, jaune: 2, orange: 3, rouge: 4 };

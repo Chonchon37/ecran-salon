@@ -426,6 +426,11 @@ button.discret{background:transparent;color:var(--muted);padding:8px 10px;font-s
       <p class="aide">Les lumières que le bouton « Tout éteindre » éteint. Sans choix, il éteint toutes les lumières de la maison.</p>
       <div id="eteindre"></div>
     </section>
+    <section data-groupe="maison" data-module="maison">
+      <h2>Température intérieure</h2>
+      <p class="aide">Le capteur de Home Assistant affiché sur la tuile météo (ex. <code>sensor.salon_temperature</code>). L'humidité du même capteur s'affiche aussi si elle existe. Vide : rien n'est affiché.</p>
+      <input id="capteurInt" type="text" placeholder="sensor.…_temperature" autocomplete="off" spellcheck="false" style="width:100%">
+    </section>
     <section data-groupe="maison" data-module="sonos">
       <h2>Sonos</h2>
       <p class="aide">Pour piloter des enceintes <b>Sonos</b> depuis l'écran (lecture, volume, favoris), sans Home Assistant. Connecte le compte Sonos du foyer une seule fois.</p>
@@ -979,9 +984,11 @@ function dessinerMaison() {
   dessinerChoix($('lumieres'), M.lumieres, catalogue.lumieres, 8, 'Choix automatique (toutes les lumières sauf les segments).');
   M.noms = M.noms || {};
   dessinerChoix($('modes'), M.modes, catalogue.modes, 5, 'Aucun bouton de mode.', M.noms);
+  if (document.activeElement !== $('capteurInt')) $('capteurInt').value = M.capteur || '';
   M.eteindre = M.eteindre || [];
   dessinerChoix($('eteindre'), M.eteindre, catalogue.lumieres, 30, 'Toutes les lumières de la maison.');
 }
+$('capteurInt').addEventListener('input', e => { R.reglages.maison.capteur = e.target.value.trim(); aChange(); });
 $('modes').addEventListener('input', e => {
   const id = e.target.dataset.renommer;
   if (id) { R.reglages.maison.noms[id] = e.target.value; aChange(); }
