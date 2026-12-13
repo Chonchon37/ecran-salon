@@ -248,6 +248,13 @@ function charger(){
 charger();
 setInterval(charger, 30 * 60000);
 setInterval(function(){ if (listeReelle) afficher(); }, 10 * 60000);
+
+// Réglages du cadre appliqués tout de suite, avant le premier affichage (l'écran les connaît déjà) :
+// sinon la page s'affichait d'abord avec les réglages par défaut, puis changeait quand l'écran les envoyait
+try {
+  var RG0 = window.parent !== window && window.parent.REGLAGES;
+  if (RG0) window.dispatchEvent(new MessageEvent('message', { data: { type: 'reglages', value: RG0 } }));
+} catch (e) {}
 </script>
 </body>
 </html>

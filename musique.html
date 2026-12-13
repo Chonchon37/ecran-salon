@@ -704,6 +704,13 @@ window.addEventListener('message', function(e){
 var tour = 0;
 setInterval(function(){ tour++; if (visible || tour % 3 === 0) charger(); }, 5000);
 charger();
+
+// Réglages du cadre appliqués tout de suite, avant le premier affichage (l'écran les connaît déjà) :
+// sinon la page s'affichait d'abord avec les réglages par défaut, puis changeait quand l'écran les envoyait
+try {
+  var RG0 = window.parent !== window && window.parent.REGLAGES;
+  if (RG0) window.dispatchEvent(new MessageEvent('message', { data: { type: 'reglages', value: RG0 } }));
+} catch (e) {}
 </script>
 </body>
 </html>

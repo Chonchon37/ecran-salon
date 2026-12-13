@@ -522,10 +522,11 @@ function convertir(j){
 
 function charger(){
   if (CONFIG.DEMO) { afficher(donneesDemo()); return; }
-  var xhr = new XMLHttpRequest();
+  var xhr = new XMLHttpRequest(), ville = CONFIG.LAT + ',' + CONFIG.LON;
   xhr.open('GET', urlOpenMeteo(), true);
   xhr.timeout = 20000;
   xhr.onload = function(){
+    if (ville !== CONFIG.LAT + ',' + CONFIG.LON) return;   // réponse pour une autre ville (avant les réglages du cadre)
     if (xhr.status !== 200) { erreur(); return; }
     try { DERNIER_J = JSON.parse(xhr.responseText); afficher(convertir(fusionPluie(DERNIER_J, MF))); } catch (e) { erreur(); }
   };
@@ -583,8 +584,9 @@ function ajusterVigi(){
 var MF = null, DERNIER_J = null;
 // Pluie : le modèle par défaut d'Open-Meteo rate souvent les averses locales ; le modèle AROME de Météo-France
 // (même source que l'appli Météo-France) fait foi pour la pluie actuelle, des prochains quarts d'heure et des prochaines heures.
-var URL_MF = 'https://api.open-meteo.com/v1/meteofrance?latitude=' + CONFIG.LAT + '&longitude=' + CONFIG.LON +
-  '&current=precipitation&minutely_15=precipitation&forecast_minutely_15=26&hourly=wind_gusts_10m,precipitation,weather_code&forecast_hours=42&timezone=Europe%2FParis';
+// (calculée à chaque appel : la ville du cadre peut changer après le chargement de la page)
+function urlMF(){ return 'https://api.open-meteo.com/v1/meteofrance?latitude=' + CONFIG.LAT + '&longitude=' + CONFIG.LON +
+  '&current=precipitation&minutely_15=precipitation&forecast_minutely_15=26&hourly=wind_gusts_10m,precipitation,weather_code&forecast_hours=42&timezone=Europe%2FParis'; }
 function estPluie(c){ return (c >= 51 && c <= 67) || (c >= 80 && c <= 82) || c >= 95; }
 function fusionPluie(j, mf){
   if (!j || !mf) return j;
@@ -615,10 +617,10 @@ function fusionPluie(j, mf){
 var VIGI = null, RAF = null, VUE_VIGI = false, DERNIER_ACTUEL = null, DERNIER_D = null;
 function chargerRafales(){
   if (CONFIG.DEMO) return;
-  var x = new XMLHttpRequest();
-  x.open('GET', URL_MF, true);
+  var x = new XMLHttpRequest(), ville = CONFIG.LAT + ',' + CONFIG.LON;
+  x.open('GET', urlMF(), true);
   x.timeout = 20000;
-  x.onload = function(){ if (x.status === 200) { try { var j = JSON.parse(x.responseText); RAF = j.hourly && j.hourly.wind_gusts_10m ? j.hourly : null; MF = j; if (DERNIER_J) afficher(convertir(fusionPluie(DERNIER_J, MF))); else if (DERNIER_D) afficher(DERNIER_D); dessinerVigi(); } catch (e) {} } };
+  x.onload = function(){ if (ville === CONFIG.LAT + ',' + CONFIG.LON && x.status === 200) { try { var j = JSON.parse(x.responseText); RAF = j.hourly && j.hourly.wind_gusts_10m ? j.hourly : null; MF = j; if (DERNIER_J) afficher(convertir(fusionPluie(DERNIER_J, MF))); else if (DERNIER_D) afficher(DERNIER_D); dessinerVigi(); } catch (e) {} } };
   x.send();
 }
 // rafales de l'heure en cours (modèle Météo-France), sinon celles d'Open-Meteo
@@ -665,8 +667,15 @@ window.addEventListener('message', function(e){
   if (!d || d.type !== 'reglages' || !d.value || !d.value.cadre || !d.value.cadre.lieu) return;
   var L = d.value.cadre.lieu;
   if (L.nom) { CONFIG.NOM = L.nom; $('lieu').textContent = L.nom; }
-  if (L.lat !== CONFIG.LAT || L.lon !== CONFIG.LON) { CONFIG.LAT = L.lat; CONFIG.LON = L.lon; charger(); }
+  if (L.lat !== CONFIG.LAT || L.lon !== CONFIG.LON) { CONFIG.LAT = L.lat; CONFIG.LON = L.lon; charger(); chargerRafales(); }
 });
+// Réglages du cadre appliqués tout de suite, avant le premier affichage (l'écran les connaît déjà) :
+// sinon la page s'affichait d'abord avec les réglages par défaut, puis changeait quand l'écran les envoyait
+try {
+  var RG0 = window.parent !== window && window.parent.REGLAGES;
+  if (RG0) window.dispatchEvent(new MessageEvent('message', { data: { type: 'reglages', value: RG0 } }));
+} catch (e) {}
+
 </script>
 </body>
 </html>

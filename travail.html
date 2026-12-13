@@ -394,6 +394,13 @@ window.addEventListener('message', function(e){
   if (e.data.type === 'theme') appliquerTheme(e.data.value);
   if (e.data.type === 'reglages' && e.data.value && e.data.value.agenda && e.data.value.agenda.personnes) { CONFIG.PRENOM = e.data.value.agenda.personnes.flo || CONFIG.PRENOM; afficher(); }
 });
+// Réglages du cadre appliqués tout de suite, avant le premier affichage (l'écran les connaît déjà) :
+// sinon la page s'affichait d'abord avec les réglages par défaut, puis changeait quand l'écran les envoyait
+try {
+  var RG0 = window.parent !== window && window.parent.REGLAGES;
+  if (RG0) window.dispatchEvent(new MessageEvent('message', { data: { type: 'reglages', value: RG0 } }));
+} catch (e) {}
+
 charger();
 setInterval(charger, 15 * 60000);
 setInterval(afficher, 5 * 60000);

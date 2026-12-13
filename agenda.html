@@ -326,6 +326,13 @@ window.addEventListener('message', function(e){
   for (var k in A.agendas) CONFIG.AGENDAS[k] = A.agendas[k];   // garde les valeurs par défaut non réglées
   if (dernieres) afficher(convertir(dernieres)); else if (enDemo()) afficher(donneesDemo());
 });
+// Réglages du cadre appliqués tout de suite, avant le premier affichage (l'écran les connaît déjà) :
+// sinon la page s'affichait d'abord avec les réglages par défaut, puis changeait quand l'écran les envoyait
+try {
+  var RG0 = window.parent !== window && window.parent.REGLAGES;
+  if (RG0) window.dispatchEvent(new MessageEvent('message', { data: { type: 'reglages', value: RG0 } }));
+} catch (e) {}
+
 charger();
 setInterval(charger, CONFIG.RAFRAICHIR_MIN * 60000);
 </script>

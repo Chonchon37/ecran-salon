@@ -956,6 +956,8 @@ function surveillerReglages(){
     // seulement si les réglages sont PLUS RÉCENTS (Cloudflare peut renvoyer un moment l'ancienne version :
     // avec « différent » on rechargeait en boucle), et jamais plus d'une fois toutes les 3 min
     if (R && R.maj && REGLAGES_MAJ && R.maj > REGLAGES_MAJ && Date.now() - CHARGE > 180000 && navigator.onLine !== false) recharger();
+    // démarré sans ses réglages (serveur injoignable) : on recharge dès qu'ils sont disponibles
+    else if (REGLAGES_MANQUANTS && R && R.reglages && navigator.onLine !== false) recharger();
   });
 }
 
@@ -967,15 +969,33 @@ function rechargerSiEnLigne(){
 setTimeout(rechargerSiEnLigne, CONFIG.RECHARGEMENT_MIN * 60000);
 
 /* ---------- Démarrage ---------- */
-lireReglages(function(R){
+// Au démarrage (Wi-Fi pas encore prêt, serveur lent) les réglages du cadre peuvent manquer : on réessaie
+// quelques fois avant d'afficher quoi que ce soit, sinon le cadre montrait d'abord la disposition par défaut
+// (celle du cadre principal) avant de passer à la sienne.
+var ESSAIS_REGLAGES = 0, REGLAGES_MANQUANTS = false;
+function demarrer(){
+  lireReglages(function(R){
+    if (!(R && R.reglages) && CLE && ++ESSAIS_REGLAGES < 6) { majAttenteReglages(); setTimeout(demarrer, 3000); return; }
+    var a = document.getElementById('attenteReglages'); if (a) a.parentNode.removeChild(a);
+    REGLAGES_MANQUANTS = !!CLE && !(R && R.reglages);
+    lancer(R);
+  });
+}
+function majAttenteReglages(){
+  var a = document.getElementById('attenteReglages');
+  if (!a) { a = document.createElement('div'); a.id = 'attenteReglages'; a.style.cssText = 'position:absolute;left:0;right:0;top:330px;text-align:center;font-size:24px;opacity:.6'; zoneSlides.appendChild(a); }
+  a.textContent = 'Connexion au serveur…';
+}
+function lancer(R){
   appliquerReglages(R);
   construire();
   tic();
   setInterval(tic, 5000);
-  setInterval(surveillerReglages, 120000);
+  setInterval(surveillerReglages, REGLAGES_MANQUANTS ? 30000 : 120000);
   var P0 = plageActive();
   afficher(P0 ? P0.index : 0);
-});
+}
+demarrer();
 </script>
 </body>
 </html>

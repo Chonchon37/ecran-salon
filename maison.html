@@ -352,6 +352,13 @@ var dernierReleve = Date.now();
 function releverMaison(){ dernierReleve = Date.now(); if (!enDemo()) charger(); }
 function surAffichage(){ if (Date.now() - dernierReleve > 5000) releverMaison(); }
 setInterval(function(){ if (PAGE_VISIBLE) releverMaison(); }, CONFIG.RAFRAICHIR_SEC * 1000);
+
+// Réglages du cadre appliqués tout de suite, avant le premier affichage (l'écran les connaît déjà) :
+// sinon la page s'affichait d'abord avec les réglages par défaut, puis changeait quand l'écran les envoyait
+try {
+  var RG0 = window.parent !== window && window.parent.REGLAGES;
+  if (RG0) window.dispatchEvent(new MessageEvent('message', { data: { type: 'reglages', value: RG0 } }));
+} catch (e) {}
 </script>
 </body>
 </html>
