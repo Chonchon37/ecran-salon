@@ -61,6 +61,7 @@ html.nuit #stage.teinte .tab.on{background:rgba(255,255,255,.13)}
 #slides iframe{
   position:absolute;left:0;top:0;width:1280px;height:728px;border:0;
   opacity:0;visibility:hidden;transition:opacity .6s ease,visibility 0s linear .6s;
+  will-change:opacity;   /* chaque page garde sa couche graphique : le fondu ne la recrée pas */
 }
 #slides iframe.on{opacity:1;visibility:visible;transition:opacity .6s ease,visibility 0s}
 #nav{
@@ -527,7 +528,11 @@ function construire(){
     var f = document.createElement('iframe');
     f.src = S[i].fichier + (S[i].fichier.indexOf('?') < 0 ? '?' : '&') + 'theme=' + theme + (CLE ? '&cle=' + encodeURIComponent(CLE) : '') + '&v=' + CHARGE;
     f.setAttribute('scrolling', 'no');
-    (function(cadre){ cadre.addEventListener('load', function(){ envoyerReglages(cadre); }); })(f);
+    (function(cadre){ cadre.addEventListener('load', function(){
+      envoyerReglages(cadre);
+      // la page vient de se charger : elle apprend tout de suite si elle est à l'écran (sinon ses animations tournent pour rien)
+      try { if (S[actuel]) cadre.contentWindow.postMessage({ type: 'actif', value: S[actuel].id }, '*'); } catch (err) {}
+    }); })(f);
     zoneSlides.appendChild(f);
     frames.push(f);
 
@@ -604,7 +609,8 @@ function animerAnneau(secondes, sens){
   }
   // on attend que le nom de l'onglet ait fini de s'afficher (l'onglet s'élargit), puis on mesure
   pasCourant = pas;
-  minuteurAnneau = setTimeout(function(){ mesurerAnneau(); dernier = -1; pas(); pasAnneau = setInterval(pas, 200); }, 450);
+  // un pas tous les ~2 px de trait (au moins 200 ms) : moins de redessins pour un mouvement identique à l'œil
+  minuteurAnneau = setTimeout(function(){ mesurerAnneau(); dernier = -1; pas(); pasAnneau = setInterval(pas, Math.max(200, Math.min(1000, Math.round(duree / Math.max(1, perimetre) * 2)))); }, 450);
 }
 function lancerBarre(secondes){ if (pauseJusqua <= Date.now()) animerAnneau(secondes, 1); }
 function dureeSlide(){ return (S[actuel].duree || CONFIG.DUREE_DEFAUT); }

@@ -237,6 +237,7 @@ body,body *{font-variation-settings:"SOFT" 100,"WONK" 0}
 .day.loin{background:rgba(251,247,239,.55);border-color:transparent}
 html.nuit .day.loin{background:rgba(43,32,25,.6)}
 /* Page cachée (autre onglet ou veille) : animations en pause, rien à recalculer */
+html{touch-action:manipulation}
 html.cachee *,html.cachee *:before,html.cachee *:after{-webkit-animation-play-state:paused!important;animation-play-state:paused!important}
 </style>
 </head>
@@ -294,13 +295,19 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
 <script>
 // Économie : quand la page n'est pas à l'écran, ses animations sont en pause
 var PAGE_ID = (location.pathname.split('/').pop() || '').replace('.html', '');
-var PAGE_VISIBLE = true, PAGE_A_REDESSINER = false;
+var PAGE_VISIBLE = true, PAGE_A_REDESSINER = false, PAGE_MASQUE_T = null;
 window.addEventListener('message', function(e){
   if (!e.data || e.data.type !== 'actif') return;
-  PAGE_VISIBLE = e.data.value === PAGE_ID;
-  var c = document.documentElement.className.replace(/\s*\bcachee\b/g, '');
-  document.documentElement.className = PAGE_VISIBLE ? c : c + ' cachee';
-  if (PAGE_VISIBLE && PAGE_A_REDESSINER && typeof redessinerSiBesoin === 'function') redessinerSiBesoin();
+  var vis = e.data.value === PAGE_ID, h = document.documentElement;
+  if (vis === PAGE_VISIBLE && !(vis && PAGE_MASQUE_T)) return;   // rien ne change : pas de recalcul des styles de la page
+  PAGE_VISIBLE = vis;
+  clearTimeout(PAGE_MASQUE_T); PAGE_MASQUE_T = null;
+  // page quittée : ses animations ne s'arrêtent qu'après le fondu (0,6 s), pour ne pas saccader la transition
+  if (!vis) { PAGE_MASQUE_T = setTimeout(function(){ PAGE_MASQUE_T = null; if (!PAGE_VISIBLE && !/\bcachee\b/.test(h.className)) h.className += ' cachee'; }, 700); return; }
+  h.className = h.className.replace(/\s*\bcachee\b/g, '');
+  if (PAGE_A_REDESSINER && typeof redessinerSiBesoin === 'function') redessinerSiBesoin();
+  // les relevés réseau attendent la fin du fondu
+  if (typeof surAffichage === 'function') setTimeout(function(){ if (PAGE_VISIBLE) surAffichage(); }, 700);
 });
 
 var CONFIG = { WORKER: 'https://ecran-salon.nico-michon37.workers.dev' };
