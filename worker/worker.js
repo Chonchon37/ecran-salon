@@ -33,7 +33,7 @@ const FLUX_TR = 'https://data.filbleu.fr/ws-tr/gtfs-rt/opendata/trip-updates';
 const FLUX_ALERTES = 'https://data.filbleu.fr/ws-tr/gtfs-rt/opendata/service-alerts';
 const FLUX_INCIDENTS = 'https://www.filbleu.fr/rss-incident.xml';   // l'info trafic du site filbleu.fr (travaux, déviations…)
 const CACHE_SECONDES = 30;   // les écrans redemandent toutes les 30 s
-const VERSION = '74';   // à changer à chaque mise à jour du code : vide les caches
+const VERSION = '75';   // à changer à chaque mise à jour du code : vide les caches
 
 // Horaires prévus, format compact : "jours" = n° de grille pour chaque jour depuis "debut",
 // chaque ligne "g=" = minutes depuis minuit, écrites en écarts successifs.
@@ -2288,12 +2288,26 @@ export default {
         const cible = String(corps.id || '');
         // Passer directement à un titre de la file d'attente : « suivant » n fois sur le compte Spotify qui joue
         if (corps.action === 'file') {
-          const n = Math.min(5, Math.max(1, parseInt(corps.n, 10) || 1)), F = await fileSpotify(env, corps.compte || '');
-          if (!F.compte) return repondre({ ok: false, erreur: 'Rien ne joue sur Spotify' }, 200, entetes);
-          let ok = true;
-          for (let i = 0; i < n && ok; i++) { const r = await spotify(env, F.compte, '/me/player/next', { method: 'POST' }); ok = !!(r && (r.ok || r.status === 204)); if (i < n - 1) await attendre(450); }
+          const n = Math.min(7, Math.max(1, parseInt(corps.n, 10) || 1)), F = await fileSpotify(env, corps.compte || '');
+          let ok = false, erreur = '';
+          if (F.compte) {
+            ok = true;
+            for (let i = 0; i < n && ok; i++) {
+              const r = await spotify(env, F.compte, '/me/player/next', { method: 'POST' });
+              ok = !!(r && (r.ok || r.status === 204));
+              if (!ok) erreur = r ? 'Spotify a refusé (' + r.status + ')' : 'Spotify ne répond pas';
+              if (i < n - 1 && ok) await attendre(450);
+            }
+          }
+          // Spotify refuse ou ne voit rien : on passe les titres par Home Assistant sur l'enceinte qui joue
+          if (!ok && /^media_player\./.test(cible)) {
+            ok = true;
+            for (let i = 0; i < n && ok; i++) { const r = await actionMusique(env, { action: 'suivant', id: cible }); ok = !!(r && r.ok); if (i < n - 1 && ok) await attendre(700); }
+            if (!ok && !erreur) erreur = 'L\'enceinte n\'a pas changé de titre';
+          }
+          if (!ok && !erreur) erreur = 'Rien ne joue sur Spotify';
           E(env).FILE_MEMO = null; E(env).MUSIQUE_MEMO = null;
-          return repondre({ ok }, 200, entetes);
+          return repondre(ok ? { ok } : { ok, erreur }, 200, entetes);
         }
         const rep = await (/^sonos:/.test(cible) ? actionSonos(env, corps) : /^spotify:/.test(cible) ? actionSpotify(env, corps) : actionMusique(env, corps));
         if (rep && rep.ok !== false && (corps.action === 'playlist' || corps.action === 'radio')) await noterDerniere(env, corps).catch(() => null);
