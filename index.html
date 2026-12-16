@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
 <title>Écran du salon</title>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,600;12..96,700&family=Figtree:wght@400;500;600;700&family=Fraunces:opsz,wght,SOFT,WONK@9..144,500..700,0..100,0..1&display=swap">
+<script>/* polices : seulement celles du style choisi */(function(){var s=null;try{var m=/[?&]style=([^&#]*)/.exec(location.search);s=m?m[1]:null;if(!s){var c=/(?:^|; )ecran_style=([^;]*)/.exec(document.cookie);s=c?c[1]:null;}}catch(e){}window.POLICE_ORGA='https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,600;12..96,700&family=Figtree:wght@400;500;600;700&family=Fraunces:opsz,wght,SOFT,WONK@9..144,500..700,0..100,0..1&display=swap';var l=document.createElement('link');l.rel='stylesheet';if(s==='pixel'){l.id='policePixel';l.href='https://fonts.googleapis.com/css2?family=Google+Sans+Flex:wght@400..800&display=swap';}else{l.id='policeOrga';l.href=window.POLICE_ORGA;}document.head.appendChild(l);})();</script>
 <style>
 /* pas de carré de surbrillance au toucher (Android) */
 *{-webkit-tap-highlight-color:rgba(0,0,0,0);-webkit-tap-highlight-color:transparent;outline:none}
@@ -700,7 +700,9 @@ function afficher(index){
 // Thème organique (jour sable, nuit braise) ; ?style=classique dans l'adresse pour l'ancien
 function classeOrga(){
   var st = param('style') || (REGLAGES && REGLAGES.theme && REGLAGES.theme.style) || 'organique';
+  try { document.cookie = 'ecran_style=' + (st || 'organique') + '; path=/; max-age=31536000'; } catch (e) {}
   if (st === 'pixel') { policePixel(); return ' pixel'; }
+  if (!document.getElementById('policeOrga')) { var lo = document.createElement('link'); lo.id = 'policeOrga'; lo.rel = 'stylesheet'; lo.href = window.POLICE_ORGA; document.head.appendChild(lo); }
   return st === 'classique' ? '' : ' organique nuit-braise';
 }
 function policePixel(){ if (document.getElementById('policePixel')) return; var l = document.createElement('link'); l.id = 'policePixel'; l.rel = 'stylesheet'; l.href = 'https://fonts.googleapis.com/css2?family=Google+Sans+Flex:wght@400..800&display=swap'; document.head.appendChild(l); }

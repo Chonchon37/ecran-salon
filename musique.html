@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=1280">
 <title>Musique</title>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,600;12..96,700&family=Figtree:wght@400;500;600;700&family=Fraunces:opsz,wght,SOFT,WONK@9..144,500..700,0..100,0..1&display=swap">
+<script>/* polices : seulement celles du style choisi (le style Pixel n'utilise que Google Sans Flex) */(function(){var s=null;try{var m=/[?&]style=([^&#]*)/.exec(location.search);s=m?m[1]:null;if(!s){var R=window.parent!==window&&window.parent.REGLAGES;s=R&&R.theme&&R.theme.style;}}catch(e){}var l=document.createElement('link');l.rel='stylesheet';window.POLICE_ORGA='https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,600;12..96,700&family=Figtree:wght@400;500;600;700&family=Fraunces:opsz,wght,SOFT,WONK@9..144,500..700,0..100,0..1&display=swap';l.href=s==='pixel'?'https://fonts.googleapis.com/css2?family=Google+Sans+Flex:wght@400..800&display=swap':'https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,600;12..96,700&family=Figtree:wght@400;500;600;700&family=Fraunces:opsz,wght,SOFT,WONK@9..144,500..700,0..100,0..1&display=swap';l.id=s==='pixel'?'policePixel':'policeOrga';document.head.appendChild(l);})();</script>
 <style>
 /* pas de carré de surbrillance au toucher (Android) */
 *{-webkit-tap-highlight-color:rgba(0,0,0,0);-webkit-tap-highlight-color:transparent;outline:none}
@@ -331,7 +331,7 @@ body.immersif #hero.scene-lecture,html.nuit body.immersif #hero.scene-lecture{ba
 #hero .barre{position:relative;height:16px;background:transparent!important;overflow:visible}
 #hero .barre:before{content:'';position:absolute;left:0;right:0;top:6px;height:4px;border-radius:4px;background:rgba(127,127,127,.28)}
 #hero .barre i{position:relative;display:block;height:16px;border-radius:0;background:transparent;overflow:hidden}
-#hero .barre i b{position:absolute;left:0;top:0;bottom:0;width:2000px;background:var(--accent);-webkit-mask-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='26' height='16'%3E%3Cpath d='M0 8 Q6.5 2 13 8 T26 8' fill='none' stroke='%23000' stroke-width='4.2' stroke-linecap='round'/%3E%3C/svg%3E");-webkit-mask-repeat:repeat-x;mask-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='26' height='16'%3E%3Cpath d='M0 8 Q6.5 2 13 8 T26 8' fill='none' stroke='%23000' stroke-width='4.2' stroke-linecap='round'/%3E%3C/svg%3E");mask-repeat:repeat-x;will-change:transform;-webkit-animation:vague 1.3s linear infinite;animation:vague 1.3s linear infinite}
+#hero .barre i b{position:absolute;left:0;top:0;bottom:0;width:780px;background:var(--accent);-webkit-mask-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='26' height='16'%3E%3Cpath d='M0 8 Q6.5 2 13 8 T26 8' fill='none' stroke='%23000' stroke-width='4.2' stroke-linecap='round'/%3E%3C/svg%3E");-webkit-mask-repeat:repeat-x;mask-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='26' height='16'%3E%3Cpath d='M0 8 Q6.5 2 13 8 T26 8' fill='none' stroke='%23000' stroke-width='4.2' stroke-linecap='round'/%3E%3C/svg%3E");mask-repeat:repeat-x;will-change:transform;-webkit-animation:vague 1.3s linear infinite;animation:vague 1.3s linear infinite}
 #hero .barre.arret i b{-webkit-animation:none;animation:none;-webkit-mask-image:none;mask-image:none;top:6px;bottom:auto;height:4px;border-radius:4px}
 #hero .barre i:after{display:none}
 /* Dans le cadre, pendant la lecture : le fond aux couleurs de la pochette vient de l'écran principal (barre du bas comprise),
@@ -493,7 +493,7 @@ function styleCadre(){ var s = param('style'); if (s) return s; try { var R = wi
 function policePixel(){ if (document.getElementById('policePixel')) return; var l = document.createElement('link'); l.id = 'policePixel'; l.rel = 'stylesheet'; l.href = 'https://fonts.googleapis.com/css2?family=Google+Sans+Flex:wght@400..800&display=swap'; document.head.appendChild(l); }
 function classesTheme(t){
   var h = document.documentElement, px = styleCadre() === 'pixel';
-  if (px) policePixel();
+  if (px) policePixel(); else if (!document.getElementById('policeOrga')) { var lo = document.createElement('link'); lo.id = 'policeOrga'; lo.rel = 'stylesheet'; lo.href = window.POLICE_ORGA; document.head.appendChild(lo); }
   return (t === 'nuit' ? 'nuit' : '') + (px ? ' pixel' + (window.parent !== window ? ' encadre' : '') : '') + (/\bcachee\b/.test(h.className) ? ' cachee' : '');
 }
 function appliquerTheme(t){ if (!t || t === 'auto') t = themeAuto(); document.documentElement.className = classesTheme(t); if (typeof majTeinte === 'function' && document.body) majTeinte(); }
@@ -639,7 +639,7 @@ function preparerFond(url){
   im.onerror = function(){ var a = $('ambiance'); if (a) a.className = 'ambiance sans'; };
   im.src = url;
 }
-var donnees = null, choisi = null, compteChoisi = null, regleVolume = false, visible = false;
+var donnees = null, choisi = null, compteChoisi = null, regleVolume = false, visible = window.parent === window;
 function D(){ return enDemo() ? DEMO : donnees; }
 // Enceinte principale : « Maison » (toutes les enceintes) ; les autres sont secondaires
 var PRINCIPALE = 'media_player.maison';
@@ -743,7 +743,7 @@ function dessinerScene(){
     if ($('lzCorps')) $('lzCorps').scrollTop = defLz;
   }
   dessinerFile(A, joue); majDodo(); dessinerMenuEns(M, A);
-  $('radTiroir').innerHTML = M.radios && M.radios.length ? '<div class="label" style="width:100%;margin:4px 5px 2px">Radios en direct</div>' + boutonsRadios(M).replace(/^<div class="radios">|<\/div>$/g, '') : '';
+  majHTML($('radTiroir'), M.radios && M.radios.length ? '<div class="label" style="width:100%;margin:4px 5px 2px">Radios en direct</div>' + boutonsRadios(M).replace(/^<div class="radios">|<\/div>$/g, '') : '');
   $('radTiroir').style.display = M.radios && M.radios.length ? '' : 'none';
   // enceintes : pastilles (point vert = en lecture), la principale en premier
   var e = '';
@@ -752,9 +752,9 @@ function dessinerScene(){
     e += '<div class="en' + (L.id === A.id ? ' on' : '') + (L.etat === 'playing' ? ' joue' : '') + '" data-l="' + L.id + '"><div class="en-i">' + ic(L.etat === 'playing' ? 'note' : 'enceinte') + '</div>' +
       '<div class="en-n">' + echapper(L.nom) + (L.id === PRINCIPALE ? '<em>principale</em>' : '') + '</div></div>';
   }
-  $('ens').innerHTML = e;
-  $('ouvrir').innerHTML = ic('liste') + (M.radios && M.radios.length ? 'Playlists et radios' : 'Playlists');
-  $('cible').innerHTML = echapper(A.nom);
+  majHTML($('ens'), e);
+  majHTML($('ouvrir'), ic('liste') + (M.radios && M.radios.length ? 'Playlists et radios' : 'Playlists'));
+  majHTML($('cible'), echapper(A.nom));
   var f = '', pl = '';
   var C = compteActif(M);
   if (C && C.playlists.length) {
@@ -776,7 +776,7 @@ function dessinerScene(){
     $('note').innerHTML = M.spotifyConfigure ? 'Spotify n\'est pas encore connecté : page admin, section Musique' : (M.favoris.length ? 'Lancé par l\'Assistant Google · modifiable dans la page admin' : '');
   }
   var defil = $('pls').scrollTop;
-  $('fav').innerHTML = f; $('pls').innerHTML = pl; $('pls').scrollTop = defil;
+  majHTML($('fav'), f); majHTML($('pls'), pl); $('pls').scrollTop = defil;
   $('fav').style.display = f ? '' : 'none'; $('pls').style.display = pl ? '' : 'none';
 }
 // Menu des enceintes (bas gauche)
@@ -791,6 +791,8 @@ function dessinerMenuEns(M, A){
   if (el.innerHTML !== e) el.innerHTML = e;
   el.className = 'menuEns' + (MENU_ENS ? ' on' : '');
 }
+// Ne remplace le contenu que s'il a changé (évite de reconstruire les playlists et leurs images à chaque relevé)
+function majHTML(el, h){ if (el && el.getAttribute('data-h') !== h) { el.innerHTML = h; el.setAttribute('data-h', h); } }
 function boutonsRadios(M){
   var r = '<div class="radios">';
   for (var i = 0; i < M.radios.length; i++) r += '<span data-radio="' + i + '">' + ic('radio') + echapper(M.radios[i]) + '</span>';
@@ -1035,6 +1037,7 @@ document.addEventListener('click', function(e){
 });
 // Progression du morceau, chaque seconde
 setInterval(function(){
+  if (!visible) return;   // onglet caché : rien à animer
   var A = actif(); if (!A || !A.duree || !$('barre')) return;
   var p = position(A); $('barre').style.width = (p / A.duree * 100).toFixed(1) + '%'; $('pos').innerHTML = mmss(p);
 }, 1000);

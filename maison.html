@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=1280">
 <title>Maison</title>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,600;12..96,700&family=Figtree:wght@400;500;600;700&family=Fraunces:opsz,wght,SOFT,WONK@9..144,500..700,0..100,0..1&display=swap">
+<script>/* polices : seulement celles du style choisi (le style Pixel n'utilise que Google Sans Flex) */(function(){var s=null;try{var m=/[?&]style=([^&#]*)/.exec(location.search);s=m?m[1]:null;if(!s){var R=window.parent!==window&&window.parent.REGLAGES;s=R&&R.theme&&R.theme.style;}}catch(e){}var l=document.createElement('link');l.rel='stylesheet';window.POLICE_ORGA='https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,600;12..96,700&family=Figtree:wght@400;500;600;700&family=Fraunces:opsz,wght,SOFT,WONK@9..144,500..700,0..100,0..1&display=swap';l.href=s==='pixel'?'https://fonts.googleapis.com/css2?family=Google+Sans+Flex:wght@400..800&display=swap':'https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,600;12..96,700&family=Figtree:wght@400;500;600;700&family=Fraunces:opsz,wght,SOFT,WONK@9..144,500..700,0..100,0..1&display=swap';l.id=s==='pixel'?'policePixel':'policeOrga';document.head.appendChild(l);})();</script>
 <style>
 /* pas de carré de surbrillance au toucher (Android) */
 *{-webkit-tap-highlight-color:rgba(0,0,0,0);-webkit-tap-highlight-color:transparent;outline:none}
@@ -222,7 +222,7 @@ function styleCadre(){ var s = param('style'); if (s) return s; try { var R = wi
 function policePixel(){ if (document.getElementById('policePixel')) return; var l = document.createElement('link'); l.id = 'policePixel'; l.rel = 'stylesheet'; l.href = 'https://fonts.googleapis.com/css2?family=Google+Sans+Flex:wght@400..800&display=swap'; document.head.appendChild(l); }
 function classesTheme(t){
   var h = document.documentElement, px = styleCadre() === 'pixel';
-  if (px) policePixel();
+  if (px) policePixel(); else if (!document.getElementById('policeOrga')) { var lo = document.createElement('link'); lo.id = 'policeOrga'; lo.rel = 'stylesheet'; lo.href = window.POLICE_ORGA; document.head.appendChild(lo); }
   return (t === 'nuit' ? 'nuit' : '') + (px ? ' pixel' + (window.parent !== window ? ' encadre' : '') : '') + (/\bcachee\b/.test(h.className) ? ' cachee' : '');
 }
 function appliquerTheme(t){ if (!t || t === 'auto') t = themeAuto(); document.documentElement.className = classesTheme(t); }

@@ -33,7 +33,7 @@ const FLUX_TR = 'https://data.filbleu.fr/ws-tr/gtfs-rt/opendata/trip-updates';
 const FLUX_ALERTES = 'https://data.filbleu.fr/ws-tr/gtfs-rt/opendata/service-alerts';
 const FLUX_INCIDENTS = 'https://www.filbleu.fr/rss-incident.xml';   // l'info trafic du site filbleu.fr (travaux, déviations…)
 const CACHE_SECONDES = 30;   // les écrans redemandent toutes les 30 s
-const VERSION = '72';   // à changer à chaque mise à jour du code : vide les caches
+const VERSION = '73';   // à changer à chaque mise à jour du code : vide les caches
 
 // Horaires prévus, format compact : "jours" = n° de grille pour chaque jour depuis "debut",
 // chaque ligne "g=" = minutes depuis minuit, écrites en écarts successifs.
@@ -1672,7 +1672,7 @@ async function playlistsSpotify(env, compte) {
   const j = await r.json(), l = [{ nom: 'Titres likés', image: null, uri: 'aimes' }];
   for (const p of j.items || []) {
     if (!p || !p.uri) continue;
-    const im = p.images && p.images.length ? (p.images[p.images.length - 1].url || p.images[0].url) : null;
+    const im = imageAuMoins(p.images, 160);   // assez nette pour les vignettes, sans charger le 640 px
     l.push({ nom: String(p.name || 'Playlist').slice(0, 40), image: im, uri: p.uri });
   }
   E(env).SPOTIFY_LISTES[compte] = { t: Date.now(), l };
@@ -1847,6 +1847,12 @@ const RADIOS = [
   { nom: 'FIP Groove', url: 'https://icecast.radiofrance.fr/fipgroove-hifi.aac' },
 ];
 // File d'attente Spotify (3 prochains titres) du compte qui joue ; gardée 15 s pour ménager l'API Spotify
+// Plus petite image Spotify d'au moins « min » px (les listes ne précisent pas toujours la taille)
+function imageAuMoins(images, min) {
+  if (!images || !images.length) return null;
+  const ok = images.filter(i => i && i.url && (!i.width || i.width >= min)).sort((a, b) => (a.width || 9999) - (b.width || 9999));
+  return (ok[0] || images[0]).url || null;
+}
 async function fileSpotify(env, compteVoulu) {
   const m = E(env).FILE_MEMO;
   if (m && Date.now() - m.t < 15000 && m.c === (compteVoulu || '')) return m.r;
@@ -1858,7 +1864,7 @@ async function fileSpotify(env, compteVoulu) {
     const j = await r.json().catch(() => null);
     if (!j || !j.currently_playing) continue;
     const titre = x => ({ titre: String(x.name || '').slice(0, 80), artiste: (x.artists || x.show && [x.show] || []).map(a => a.name).join(', ').slice(0, 60),
-      image: ((x.album && x.album.images) || x.images || []).slice(-1).map(i => i.url)[0] || null });
+      image: imageAuMoins((x.album && x.album.images) || x.images, 60) });
     res = { compte: c, courant: j.currently_playing.name || '', file: (j.queue || []).slice(0, 3).map(titre) };
     break;
   }
