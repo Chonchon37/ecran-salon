@@ -379,6 +379,31 @@ body.immersif:not(.seul) #hero .ambiance{display:none}
 /* rien en cours */
 .col-c .reprise{margin-top:30px}
 .col-c .grand-bouton,.col-c .second{margin-top:16px}
+
+/* Lanceur plein écran (rien en cours) */
+.lanceur{display:flex;flex-direction:column;width:100%;height:100%;min-width:0}
+.lz-h{display:flex;align-items:center;flex:none}
+.lz-h .titre{font-size:46px!important;margin:0!important;flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:block!important}
+.lz-h .reprise{margin:0 0 0 20px!important}
+.lz-h .alea{margin-left:16px;height:52px;box-sizing:border-box;padding:0 20px;font-size:17px}
+.lz-corps{flex:1;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch;margin-top:22px;padding-bottom:12px}
+.lz-t{display:flex;align-items:center;font-size:15px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:var(--muted);margin:6px 0 12px}
+.lz-c{display:flex;margin-left:16px;letter-spacing:0;text-transform:none}
+.lz-c b{font-size:16px;padding:8px 16px;border-radius:999px;background:rgba(127,127,127,.16);margin-right:8px;cursor:pointer}
+.lz-c b.on{background:var(--accent);color:var(--on-ink)}
+.lz-r{display:flex;flex-wrap:wrap;margin:0 -6px 18px}
+.lz-radio{display:flex;align-items:center;height:76px;box-sizing:border-box;padding:0 22px 0 12px;margin:6px;border-radius:38px;background:rgba(127,127,127,.16);cursor:pointer;-webkit-transition:border-radius .18s;transition:border-radius .18s}
+.lz-radio:active{border-radius:20px}
+.lz-radio i{width:52px;height:52px;border-radius:50%;background:var(--accent);color:var(--on-ink);display:flex;align-items:center;justify-content:center;margin-right:14px;flex:none}
+.lz-radio i svg{width:26px;height:26px}
+.lz-radio b{font-size:20px;white-space:nowrap}
+.lz-radio.envoye,.lz-radio[class~=envoye]{opacity:.45}
+.lz-p{display:flex;flex-wrap:wrap;margin:0 -7px}
+.lz-p .pl{width:25%!important}
+.lz-p .pl div{height:104px!important;background:rgba(127,127,127,.14)!important;border-radius:22px!important}
+.lz-b{flex:none;padding-top:12px;position:relative}
+.lz-b .encs{margin-top:0;display:inline-flex}
+.lz-b .menuEns{bottom:64px}
 </style>
 </head>
 <body>
@@ -484,7 +509,8 @@ var IC = {
   volume: '<path d="M11 5L6 9H3v6h3l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M18.5 5.5a9 9 0 0 1 0 13"/>',
   lune: '<path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/>',
   radio: '<rect x="3" y="8" width="18" height="12" rx="2.5"/><path d="M7 8l9-4.5"/><circle cx="15.5" cy="14" r="2.6"/><path d="M6.5 12.5h3M6.5 15.5h3"/>',
-  reprendre: '<path d="M4 12a8 8 0 1 0 2.4-5.7"/><path d="M4 4v4.5h4.5"/><path d="M10 9v6l5-3z" fill="currentColor" stroke="none"/>'
+  reprendre: '<path d="M4 12a8 8 0 1 0 2.4-5.7"/><path d="M4 4v4.5h4.5"/><path d="M10 9v6l5-3z" fill="currentColor" stroke="none"/>',
+  alea: '<path d="M16 3h5v5"/><path d="M4 20 21 3"/><path d="M21 16v5h-5"/><path d="M15 15l6 6"/><path d="M4 4l5 5"/>'
 };
 function ic(n){ return SVG + IC[n] + '</svg>'; }
 var DEMO = { lecteurs: [
@@ -667,19 +693,40 @@ function dessinerScene(){
       '<div class="ctl"><div class="bt" data-a="precedent">' + ic('precedent') + '</div><div class="bt pp" data-a="lecture">' + ic(A.etat === 'playing' ? 'pause' : 'lecture') + '</div><div class="bt" data-a="suivant">' + ic('suivant') + '</div></div></div>' +
       '<div class="col-d"><div class="file" id="file"></div>' + acts + '</div>';
   } else {
-    // Rien en cours : reprendre la dernière playlist (ou radio) lancée d'ici, les radios en direct, le choix d'une playlist
-    var Dn = M.derniere, rep = '';
+    // Rien en cours : lanceur plein écran (reprendre, radios, playlists) ; dès qu'un choix démarre, retour à l'affichage normal
+    var Dn = M.derniere, rep = '', Cl = compteActif(M), g = '';
     if (Dn && Dn.nom) rep = '<div class="reprise" data-reprise="1">' + (Dn.image ? '<img src="' + echapper(Dn.image) + '" alt="">' : '<i>' + ic(typeof Dn.radio === 'number' ? 'radio' : 'reprendre') + '</i>') +
       '<div><small>Reprendre</small><b>' + echapper(Dn.nom) + '</b></div></div>';
-    html = '<div class="col-g"><div class="pochette nue">' + ic('note') + '</div>' + vp + encs + '</div>' +
-      '<div class="col-c">' + (enDemo() ? '<div class="src">Exemple</div>' : '') + '<div class="titre h">Rien en cours</div>' +
-      (rep ? rep : '<div class="texte-vide">Choisis une playlist ou une radio pour la lancer sur cette enceinte, ou lance la musique depuis Spotify.</div>') +
-      '<div class="' + (rep ? 'second' : 'grand-bouton') + '" data-ouvrir="1">' + ic('liste') + 'Choisir une playlist</div></div>' +
-      '<div class="col-d">' + (M.radios && M.radios.length ? '<div class="label" style="margin-bottom:10px">Radios en direct</div>' + boutonsRadios(M) : '') + acts + '</div>';
+    if (M.radios && M.radios.length) {
+      g += '<div class="lz-t">Radios en direct</div><div class="lz-r">';
+      for (var r = 0; r < M.radios.length; r++) g += '<div class="lz-radio" data-radio="' + r + '"><i>' + ic('radio') + '</i><b>' + echapper(M.radios[r]) + '</b></div>';
+      g += '</div>';
+    }
+    if (Cl && Cl.playlists.length) {
+      g += '<div class="lz-t">Playlists' + (M.comptes.length > 1 ? '<span class="lz-c">' : '');
+      if (M.comptes.length > 1) { for (var c2 = 0; c2 < M.comptes.length; c2++) g += '<b class="' + (M.comptes[c2].id === Cl.id ? 'on' : '') + '" data-c="' + M.comptes[c2].id + '">' + echapper(M.comptes[c2].nom) + '</b>'; g += '</span>'; }
+      g += '</div><div class="lz-p">';
+      for (var q2 = 0; q2 < Cl.playlists.length; q2++) {
+        var P2 = Cl.playlists[q2];
+        g += '<div class="pl lz-pl" data-p="' + q2 + '"><div>' + (P2.image ? '<img src="' + echapper(P2.image) + '" alt="">' : '<i>' + ic(q2 === 0 ? 'coeur' : 'note') + '</i>') + '<span>' + echapper(P2.nom) + '</span></div></div>';
+      }
+      g += '</div>';
+    } else if (M.favoris && M.favoris.length) {
+      g += '<div class="lz-t">Lancer</div><div class="lz-r">';
+      for (var k2 = 0; k2 < M.favoris.length; k2++) g += '<div class="lz-radio" data-f="' + k2 + '"><i>' + ic('lecture') + '</i><b>' + echapper(M.favoris[k2]) + '</b></div>';
+      g += '</div>';
+    } else if (!g) g = '<div class="texte-vide">Lance la musique depuis Spotify : elle s\'affichera ici.</div>';
+    html = '<div class="lanceur"><div class="lz-h"><div class="titre h">Que veux-tu écouter ?</div>' + rep +
+      '<div class="alea' + (ALEATOIRE ? ' on' : '') + '" data-alea="1">' + ic('alea') + 'Aléatoire</div></div>' +
+      '<div class="lz-corps" id="lzCorps">' + g + '</div><div class="lz-b">' + encs + '</div></div>';
   }
   // Économie : on ne reconstruit la scène (pochette, fond flouté) que si quelque chose d'affiché a changé
   var cleHero = html.replace(/id="barre" style="width:[\d.]+%"/, '').replace(/<span id="pos">[^<]*<\/span>/, '');
-  if (!regleVolume && cleHero !== dernierHero) { $('hero').innerHTML = html; dernierHero = cleHero; if (joue && url && !FONDS[url]) preparerFond(url); }
+  if (!regleVolume && cleHero !== dernierHero) {
+    var lz = $('lzCorps'), defLz = lz ? lz.scrollTop : 0;
+    $('hero').innerHTML = html; dernierHero = cleHero; if (joue && url && !FONDS[url]) preparerFond(url);
+    if ($('lzCorps')) $('lzCorps').scrollTop = defLz;
+  }
   dessinerFile(A, joue); majDodo(); dessinerMenuEns(M, A);
   $('radTiroir').innerHTML = M.radios && M.radios.length ? '<div class="label" style="width:100%;margin:4px 5px 2px">Radios en direct</div>' + boutonsRadios(M).replace(/^<div class="radios">|<\/div>$/g, '') : '';
   $('radTiroir').style.display = M.radios && M.radios.length ? '' : 'none';
@@ -878,7 +925,9 @@ $('fermer').addEventListener('click', function(){ tiroir(false); });
 $('fondTiroir').addEventListener('click', function(){ tiroir(false); });
 // Aléatoire : activé par défaut, gardé tant que l'écran n'est pas rechargé
 var ALEATOIRE = true;
-$('aleatoire').addEventListener('click', function(e){ e.stopPropagation(); ALEATOIRE = !ALEATOIRE; this.className = 'alea' + (ALEATOIRE ? ' on' : ''); });
+function basculerAlea(){ ALEATOIRE = !ALEATOIRE; var L = document.querySelectorAll('[data-alea]'); for (var i = 0; i < L.length; i++) L[i].className = 'alea' + (ALEATOIRE ? ' on' : ''); }
+$('aleatoire').addEventListener('click', function(e){ e.stopPropagation(); basculerAlea(); });
+document.addEventListener('click', function(e){ for (var o = e.target; o && o.getAttribute; o = o.parentNode) if (o.getAttribute('data-alea') && o.id !== 'aleatoire') { basculerAlea(); return; } });
 document.addEventListener('click', function(e){
   var el = e.target;
   for (var o = el; o && o.getAttribute; o = o.parentNode) if (o.getAttribute('data-ouvrir')) { tiroir(true); return; }
@@ -889,7 +938,7 @@ document.addEventListener('click', function(e){
     var A0 = actif(), M0 = D();
     if (o.getAttribute('data-dodo')) { basculerDodo(); return; }
     if (o.getAttribute('data-file') && A0) { o.className = 'fi envoye'; envoyer({ action: 'file', id: A0.id, n: parseInt(o.getAttribute('data-file'), 10), compte: FILE && FILE.compte }); FILE_T = 0; setTimeout(chargerFile, 1500); return; }
-    if (o.getAttribute('data-radio') !== null && A0) { o.className = 'envoye'; var nr = M0.radios[parseInt(o.getAttribute('data-radio'), 10)]; toast(nr + ' sur ' + A0.nom + '…');
+    if (o.getAttribute('data-radio') !== null && A0) { o.className += ' envoye'; var nr = M0.radios[parseInt(o.getAttribute('data-radio'), 10)]; toast(nr + ' sur ' + A0.nom + '…');
       envoyer({ action: 'radio', id: A0.id, radio: parseInt(o.getAttribute('data-radio'), 10) }, function(ok){ toast(ok ? 'C\'est parti : ' + nr : 'La radio n\'a pas démarré'); });
       setTimeout(function(){ tiroir(false); }, 700); setTimeout(charger, 4000); return; }
     if (o.getAttribute('data-reprise') && A0 && M0.derniere) { var Dr = M0.derniere; o.style.opacity = '.6'; toast('Reprise de ' + Dr.nom + '…');
@@ -908,7 +957,7 @@ document.addEventListener('click', function(e){
       var verifie = j && (j.par !== 'assistant' || j.essais);
       toast(ok ? (verifie ? 'C\'est parti sur ' + A.nom : 'Demande envoyée à l\'Assistant Google') : 'La musique n\'a pas démarré' + (j && j.erreur ? ' : ' + j.erreur : ''));
     }); setTimeout(function(){ tiroir(false); }, 700); setTimeout(charger, 5000); setTimeout(charger, 10000); return; }
-  if (el.getAttribute('data-f') !== null) { el.className = 'envoye'; envoyer({ action: 'lancer', id: A.id, favori: parseInt(el.getAttribute('data-f'), 10) }); setTimeout(charger, 6000); setTimeout(charger, 12000); return; }
+  if (el.getAttribute('data-f') !== null) { el.className += ' envoye'; envoyer({ action: 'lancer', id: A.id, favori: parseInt(el.getAttribute('data-f'), 10) }); setTimeout(charger, 6000); setTimeout(charger, 12000); return; }
   var a = el.getAttribute('data-a');
   if (a === 'lecture') A.etat = A.etat === 'playing' ? 'paused' : 'playing';
   envoyer({ action: a, id: A.id }); dessiner();
