@@ -374,6 +374,20 @@ ajuster();
 
 /* ---------- Clé privée de l'écran (dans l'adresse de Fully : ?cle=…) ---------- */
 // Le code peut aussi venir du cookie : l'adresse est alors la même pour tous les cadres
+// Réglages rapides (roue crantée) : gardés dans l'adresse ET dans un cookie de ce cadre,
+// pour survivre aussi à un redémarrage de Fully ou de l'appareil (qui repart de l'adresse de départ)
+var RAPIDES = ['theme', 'fige', 'inactif', 'veilleStyle'];
+(function(){
+  try {
+    var m = /(?:^|;\s*)ecran_rapides=([^;]*)/.exec(document.cookie), R = m ? JSON.parse(decodeURIComponent(m[1])) : {}, u = location.href, ajout = '';
+    for (var i = 0; i < RAPIDES.length; i++) { var n = RAPIDES[i]; if (R[n] && !new RegExp('[?&]' + n + '=').test(u)) ajout += '&' + n + '=' + encodeURIComponent(R[n]); }
+    if (ajout) history.replaceState(null, '', u + (u.indexOf('?') < 0 ? '?' + ajout.slice(1) : ajout));
+  } catch (e) {}
+})();
+function noterRapides(){
+  var R = {}; for (var i = 0; i < RAPIDES.length; i++) { var v = param(RAPIDES[i]); if (v) R[RAPIDES[i]] = v; }
+  document.cookie = 'ecran_rapides=' + encodeURIComponent(JSON.stringify(R)) + '; max-age=' + (10 * 365 * 86400) + '; path=/; SameSite=Lax';
+}
 function lireCookie(){ var m = /(?:^|;\s*)ecran_code=([^;]*)/.exec(document.cookie); return m ? decodeURIComponent(m[1]) : ''; }
 function ecrireCookie(v){ document.cookie = 'ecran_code=' + encodeURIComponent(v) + '; max-age=' + (10 * 365 * 86400) + '; path=/; SameSite=Lax'; }
 var CLE = param('cle') || lireCookie() || '';
@@ -885,6 +899,7 @@ function majAdresse(nom, valeur){
     var u = location.href.replace(new RegExp('([?&])' + nom + '=[^&#]*&?'), '$1').replace(/[?&]$/, '');
     if (valeur) u += (u.indexOf('?') < 0 ? '?' : '&') + nom + '=' + valeur;
     history.replaceState(null, '', u);
+    noterRapides();
   } catch (e) {}
 }
 function marquer(id, v){ var L = document.getElementById(id).getElementsByTagName('b'); for (var i = 0; i < L.length; i++) L[i].className = L[i].getAttribute('data-v') === String(v) ? 'on' : ''; }
@@ -973,7 +988,8 @@ function surveillerReglages(){
   lireReglages(function(R){
     // seulement si les réglages sont PLUS RÉCENTS (Cloudflare peut renvoyer un moment l'ancienne version :
     // avec « différent » on rechargeait en boucle), et jamais plus d'une fois toutes les 3 min
-    if (R && R.maj && REGLAGES_MAJ && R.maj > REGLAGES_MAJ && Date.now() - CHARGE > 180000 && navigator.onLine !== false) recharger();
+    // (au plus un rechargement par heure : un réglage changé est appliqué au prochain rechargement horaire)
+    if (R && R.maj && REGLAGES_MAJ && R.maj > REGLAGES_MAJ && Date.now() - CHARGE > 60 * 60000 && navigator.onLine !== false) recharger();
     // démarré sans ses réglages (serveur injoignable) : on recharge dès qu'ils sont disponibles
     else if (REGLAGES_MANQUANTS && R && R.reglages && navigator.onLine !== false) recharger();
   });

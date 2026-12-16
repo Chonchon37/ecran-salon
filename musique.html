@@ -269,6 +269,10 @@ html.pixel .scene,html.pixel .chip,html.pixel .tag,html.pixel .demo,html.pixel .
 html.pixel .scene,html.pixel .bt,html.pixel .lum,html.pixel .tab,html.pixel .grand-bouton,html.pixel .second,html.pixel .reprise{-webkit-transition:border-radius .18s ease,-webkit-transform .15s;transition:border-radius .18s ease,transform .15s}
 html.pixel .scene:active,html.pixel .lum:active,html.pixel .grand-bouton:active,html.pixel .second:active,html.pixel .reprise:active{border-radius:16px!important}
 html.pixel .bt:active{border-radius:22px!important}
+
+/* Dans le cadre : les formes du fond sont dessinées une seule fois par l'écran principal (continues jusqu'à la barre du bas) */
+html.pixel.encadre,html.pixel.encadre.nuit,html.pixel.encadre body,html.pixel.encadre.nuit body,html.pixel.encadre .grille,html.pixel.encadre.nuit .grille{background:transparent!important;background-image:none!important}
+html.pixel body.immersif{background:transparent!important;background-image:none!important}
 /* Page cachée (autre onglet ou veille) : animations en pause, rien à recalculer */
 html{touch-action:manipulation}
 html.cachee *,html.cachee *:before,html.cachee *:after{-webkit-animation-play-state:paused!important;animation-play-state:paused!important}
@@ -452,7 +456,7 @@ function policePixel(){ if (document.getElementById('policePixel')) return; var 
 function classesTheme(t){
   var h = document.documentElement, px = styleCadre() === 'pixel';
   if (px) policePixel();
-  return (t === 'nuit' ? 'nuit' : '') + (px ? ' pixel' : '') + (/\bcachee\b/.test(h.className) ? ' cachee' : '');
+  return (t === 'nuit' ? 'nuit' : '') + (px ? ' pixel' + (window.parent !== window ? ' encadre' : '') : '') + (/\bcachee\b/.test(h.className) ? ' cachee' : '');
 }
 function appliquerTheme(t){ if (!t || t === 'auto') t = themeAuto(); document.documentElement.className = classesTheme(t); if (typeof majTeinte === 'function' && document.body) majTeinte(); }
 appliquerTheme(param('theme'));

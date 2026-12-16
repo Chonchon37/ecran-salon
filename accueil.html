@@ -518,6 +518,10 @@ html.pixel .tv-large .tv-suite{border-top:0;border-left:2px solid var(--line)}
 html.pixel .ev:before{border-radius:6px}
 html.pixel .wg-j{border-radius:999px;border:0;background:rgba(255,255,255,.55)}
 html.pixel.nuit .wg-j{background:rgba(255,255,255,.06)}
+
+/* Dans le cadre : les formes du fond sont dessinées une seule fois par l'écran principal (continues jusqu'à la barre du bas) */
+html.pixel.encadre,html.pixel.encadre.nuit,html.pixel.encadre body,html.pixel.encadre.nuit body,html.pixel.encadre .grille,html.pixel.encadre.nuit .grille{background:transparent!important;background-image:none!important}
+html.pixel body.immersif{background:transparent!important;background-image:none!important}
 /* Page cachée (autre onglet ou veille) : animations en pause, rien à recalculer */
 /* Vigilance : halo qui s'élargit et s'efface + icône qui bat, pour attirer l'œil (animé par la carte graphique) */
 .vigi{position:relative;z-index:0}
@@ -617,7 +621,7 @@ function appliquerTheme(t){
   if (!t || t === 'auto') t = themeAuto();
   var h = document.documentElement, st = styleCadre();
   if (st === 'pixel') policePixel();
-  h.className = (t === 'nuit' ? 'nuit' : '') + (st === 'pixel' ? ' pixel' : st === 'organique' ? ' organique' + (NUIT_ORGA ? ' nuit-' + NUIT_ORGA : '') : '') + (/\bcachee\b/.test(h.className) ? ' cachee' : '');
+  h.className = (t === 'nuit' ? 'nuit' : '') + (st === 'pixel' ? ' pixel' + (window.parent !== window ? ' encadre' : '') : st === 'organique' ? ' organique' + (NUIT_ORGA ? ' nuit-' + NUIT_ORGA : '') : '') + (/\bcachee\b/.test(h.className) ? ' cachee' : '');
 }
 appliquerTheme(param('theme'));
 window.addEventListener('message', function(e){ if (e.data && e.data.type === 'theme') appliquerTheme(e.data.value); });
