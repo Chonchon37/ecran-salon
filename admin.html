@@ -344,6 +344,13 @@ button.discret{background:transparent;color:var(--muted);padding:8px 10px;font-s
         </div>
       </div>
       <p class="aide" id="infoSoleil" style="margin:14px 0 0"></p>
+      <div class="rang" style="margin-top:16px">
+        <span style="margin-right:12px;font-weight:600">Style</span>
+        <div class="segment" role="radiogroup" aria-label="Style">
+          <label><input type="radio" name="styleCadre" value="organique"><span>Organique</span></label>
+          <label><input type="radio" name="styleCadre" value="pixel"><span>Pixel (Material 3)</span></label>
+        </div>
+      </div>
       <div class="rang" id="heuresNuit">
         <label for="nuitDebut">Sombre de</label>
         <input type="number" id="nuitDebut" min="0" max="23"> <span>h à</span>
@@ -564,6 +571,7 @@ function remplir() {
   $('pause').value = g.rotation.pause;
   document.querySelector('input[name=theme][value=' + g.theme.mode + ']').checked = true;
   $('nuitDebut').value = g.theme.nuitDebut; $('nuitFin').value = g.theme.nuitFin; majHeures();
+  const rs = document.querySelector('input[name=styleCadre][value=' + (g.theme.style === 'pixel' ? 'pixel' : 'organique') + ']'); if (rs) rs.checked = true;
   $('prenomMoi').value = g.agenda.personnes.moi; $('prenomFlo').value = g.agenda.personnes.flo;
   const V = g.veille;
   $('veilleActif').checked = V.actif; $('veilleDebut').value = V.debut; $('veilleFin').value = V.fin; $('reveil').value = V.reveil;
@@ -1028,6 +1036,7 @@ $('ajoutFavori').addEventListener('click', () => { favoris().push({ nom: '', com
 $('message').addEventListener('input', () => { R.reglages.message = $('message').value; majCompteur(); aChange(); });
 $('pause').addEventListener('change', () => { R.reglages.rotation.pause = +$('pause').value; aChange(); });
 document.querySelectorAll('input[name=theme]').forEach(r => r.addEventListener('change', () => { R.reglages.theme.mode = r.value; majHeures(); aChange(); }));
+document.querySelectorAll('input[name=styleCadre]').forEach(r => r.addEventListener('change', () => { R.reglages.theme.style = r.value; aChange(); }));
 $('nuitDebut').addEventListener('change', () => { R.reglages.theme.nuitDebut = +$('nuitDebut').value; aChange(); });
 $('nuitFin').addEventListener('change', () => { R.reglages.theme.nuitFin = +$('nuitFin').value; aChange(); });
 ['prenomMoi', 'prenomFlo'].forEach(id => $(id).addEventListener('input', () => {

@@ -40,6 +40,18 @@ html.organique.nuit #stage{background-image:url("data:image/svg+xml,%3Csvg xmlns
 html.organique body *{font-variation-settings:"SOFT" 100,"WONK" 0}
 html.organique .tab.on{box-shadow:0 8px 18px -12px rgba(90,70,40,.45)}
 html.organique #clock{font-family:Fraunces,"Bricolage Grotesque",Georgia,serif;font-variation-settings:"SOFT" 100}
+/* Style « Pixel » (Material 3 Expressive) : barre du bas */
+html.pixel{--bg:#F0F3EA;--card:#FBFDF7;--card2:#E3E9DC;--ink:#191C17;--muted:#43483F;--line:#C3C8BC;--accent:#386A20;--warn:#A23F16;--warn-soft:#FFDBCD;--c-actif:#D2EFC2}
+html.pixel.nuit{--bg:#10140E;--card:#1C2019;--card2:#2A2F27;--ink:#E1E4DA;--muted:#C3C8BB;--line:#3E443A;--accent:#9CD67E;--warn:#FFB59A;--warn-soft:#5C1F04;--c-actif:#2B4A20}
+html.pixel body,html.pixel #clock{font-family:"Google Sans Flex",Roboto,Arial,sans-serif}
+html.pixel #stage{background:var(--bg)!important}
+html.pixel .tab{height:56px;border-radius:28px;-webkit-transition:background-color .3s,color .3s,border-radius .18s;transition:background-color .3s,color .3s,border-radius .18s}
+html.pixel .tab:active{border-radius:16px}
+html.pixel .tab.on{background:var(--c-actif);color:var(--ink);box-shadow:none}
+html.pixel .tab.on svg{color:var(--ink)}
+html.pixel #clock{font-weight:800;letter-spacing:-.03em}
+html.pixel #bar{height:6px;border-radius:6px;background:var(--card2)}
+html.pixel #barFill{border-radius:6px}
 html,body{margin:0;width:100%;height:100%;overflow:hidden;background:var(--bg)}
 body{
   font-family:Figtree,Roboto,"Segoe UI",Arial,sans-serif;color:var(--ink);
@@ -671,7 +683,12 @@ function afficher(index){
   programmer();
 }
 // Thème organique (jour sable, nuit braise) ; ?style=classique dans l'adresse pour l'ancien
-function classeOrga(){ return param('style') === 'classique' ? '' : ' organique nuit-braise'; }
+function classeOrga(){
+  var st = param('style') || (REGLAGES && REGLAGES.theme && REGLAGES.theme.style) || 'organique';
+  if (st === 'pixel') { policePixel(); return ' pixel'; }
+  return st === 'classique' ? '' : ' organique nuit-braise';
+}
+function policePixel(){ if (document.getElementById('policePixel')) return; var l = document.createElement('link'); l.id = 'policePixel'; l.rel = 'stylesheet'; l.href = 'https://fonts.googleapis.com/css2?family=Google+Sans+Flex:wght@400..800&display=swap'; document.head.appendChild(l); }
 // Sur l'accueil, l'heure est dans la tuile Date : on n'affiche pas l'horloge en double
 var accueilAvecHeure = false;
 function majHorloge(){ document.getElementById('clock').style.visibility = (S && S[actuel] && S[actuel].id === 'accueil' && accueilAvecHeure) ? 'hidden' : ''; }

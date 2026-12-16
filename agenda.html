@@ -98,6 +98,38 @@ body,body *{font-variation-settings:"SOFT" 100,"WONK" 0}
 .day{border-radius:22px 18px 24px 18px / 18px 22px 18px 22px}
 .day.loin{background:#F4EEE3;border:0;padding:12px 10px}
 html.nuit .day.loin{background:#221913}
+/* =====================================================================
+   STYLE « PIXEL » (Material 3 Expressive) — commun à toutes les pages
+   Choisi dans l'admin (Affichage → Style) ; html.pixel au lieu du style organique.
+   ===================================================================== */
+html.pixel{
+  --bg:#F0F3EA; --card:#FBFDF7; --card2:#E3E9DC; --ink:#191C17; --muted:#43483F; --line:#C3C8BC;
+  --accent:#386A20; --on-ink:#FFFFFF; --p2:#6C4F8C; --p2-soft:#EEDCFF; --nous:#2E62A8; --fete:#8A5300; --fete-soft:#FFDDB5;
+  --ok:#2E6A2B; --warn:#A23F16; --warn-soft:#FFDBCD; --rain:#2C628E; --rain-soft:#D0E4FF;
+  --sun:#C98A00; --moon:#8C8FB3; --cloud:#B6BCB0; --cool:#4C8FB0; --warm:#D08A2C; --nightband:#E3E9DC;
+  --go-bg:#C7EFB4; --go-ink:#0A2100; --go-acc:#2E6A2B; --hurry-bg:#FFDBCD; --hurry-ink:#7A2E08; --none-bg:#E3E9DC; --none-ink:#43483F;
+  --glow:#F6C453; --glow-ink:#3D2E00; --ombre:none;
+  --c-meteo:#D6E8FF; --c-transports:#FFDCC9; --c-maison:#D2EFC2; --c-travail:#F2DAFF; --c-anniv:#FFD8E4; --c-musique:#CCEBE8; --c-actif:#D2EFC2;
+}
+html.pixel.nuit{
+  --bg:#10140E; --card:#1C2019; --card2:#2A2F27; --ink:#E1E4DA; --muted:#C3C8BB; --line:#3E443A;
+  --accent:#9CD67E; --on-ink:#0D3900; --p2:#D7BAFF; --p2-soft:#3F2B57; --nous:#A6C8FF; --fete:#FFB95C; --fete-soft:#4A2E00;
+  --ok:#9CD67E; --warn:#FFB59A; --warn-soft:#5C1F04; --rain:#9ECAFF; --rain-soft:#11324F;
+  --sun:#F2C04D; --moon:#DCD7A8; --cloud:#5D6558; --cool:#8FC4DE; --warm:#F0B062; --nightband:#20251E;
+  --go-bg:#1E4A12; --go-ink:#C7EFB4; --go-acc:#9CD67E; --hurry-bg:#5C1F04; --hurry-ink:#FFB59A; --none-bg:#2A2F27; --none-ink:#C3C8BB;
+  --glow:#E8B33C; --glow-ink:#261A00; --ombre:none;
+  --c-meteo:#16324D; --c-transports:#4A2817; --c-maison:#1E3A16; --c-travail:#3A2147; --c-anniv:#4A2032; --c-musique:#12403D; --c-actif:#2B4A20;
+}
+html.pixel body{background:var(--bg)!important;background-image:none!important;font-family:"Google Sans Flex",Roboto,Arial,sans-serif}
+html.pixel body *{font-variation-settings:normal!important}
+html.pixel .h{font-family:"Google Sans Flex",Roboto,Arial,sans-serif!important;font-weight:700;letter-spacing:-.02em}
+html.pixel .card,html.pixel .tile,html.pixel .hero,html.pixel .card + .card,html.pixel .tuile,html.pixel .pn-item{border-radius:28px!important;box-shadow:none!important}
+html.pixel .day,html.pixel .j{border-radius:20px!important;box-shadow:none!important}
+html.pixel .scene,html.pixel .chip,html.pixel .tag,html.pixel .demo,html.pixel .alert,html.pixel .vigi,html.pixel .lum{border-radius:999px!important;box-shadow:none!important}
+/* Toucher : le bouton change de forme (pilule → carré arrondi), signature Material 3 Expressive */
+html.pixel .scene,html.pixel .bt,html.pixel .lum,html.pixel .tab,html.pixel .grand-bouton,html.pixel .second,html.pixel .reprise{-webkit-transition:border-radius .18s ease,-webkit-transform .15s;transition:border-radius .18s ease,transform .15s}
+html.pixel .scene:active,html.pixel .lum:active,html.pixel .grand-bouton:active,html.pixel .second:active,html.pixel .reprise:active{border-radius:16px!important}
+html.pixel .bt:active{border-radius:22px!important}
 /* Page cachée (autre onglet ou veille) : animations en pause, rien à recalculer */
 html{touch-action:manipulation}
 html.cachee *,html.cachee *:before,html.cachee *:after{-webkit-animation-play-state:paused!important;animation-play-state:paused!important}
@@ -182,7 +214,15 @@ var CONFIG = {
 function param(n){ var m = new RegExp('[?&]' + n + '=([^&#]*)').exec(location.search); return m ? decodeURIComponent(m[1]) : null; }
 function pad(n){ return (n < 10 ? '0' : '') + n; }
 function themeAuto(){ var h = new Date().getHours(); return (h >= 19 || h < 7) ? 'nuit' : 'jour'; }
-function appliquerTheme(t){ if (!t || t === 'auto') t = themeAuto(); document.documentElement.className = t === 'nuit' ? 'nuit' : ''; }
+// Style visuel du cadre : « organique » (par défaut) ou « pixel » (Material 3 Expressive), choisi dans l'admin
+function styleCadre(){ var s = param('style'); if (s) return s; try { var R = window.parent !== window && window.parent.REGLAGES; if (R && R.theme && R.theme.style) return R.theme.style; } catch (e) {} return 'organique'; }
+function policePixel(){ if (document.getElementById('policePixel')) return; var l = document.createElement('link'); l.id = 'policePixel'; l.rel = 'stylesheet'; l.href = 'https://fonts.googleapis.com/css2?family=Google+Sans+Flex:wght@400..800&display=swap'; document.head.appendChild(l); }
+function classesTheme(t){
+  var h = document.documentElement, px = styleCadre() === 'pixel';
+  if (px) policePixel();
+  return (t === 'nuit' ? 'nuit' : '') + (px ? ' pixel' : '') + (/\bcachee\b/.test(h.className) ? ' cachee' : '');
+}
+function appliquerTheme(t){ if (!t || t === 'auto') t = themeAuto(); document.documentElement.className = classesTheme(t); }
 appliquerTheme(param('theme'));
 window.addEventListener('message', function(e){ if (e.data && e.data.type === 'theme') appliquerTheme(e.data.value); });
 function signalerToucher(){ if (window.parent !== window) { try { window.parent.postMessage({ type: 'interaction' }, '*'); } catch (err) {} } }

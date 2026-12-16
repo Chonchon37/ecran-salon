@@ -33,7 +33,7 @@ const FLUX_TR = 'https://data.filbleu.fr/ws-tr/gtfs-rt/opendata/trip-updates';
 const FLUX_ALERTES = 'https://data.filbleu.fr/ws-tr/gtfs-rt/opendata/service-alerts';
 const FLUX_INCIDENTS = 'https://www.filbleu.fr/rss-incident.xml';   // l'info trafic du site filbleu.fr (travaux, déviations…)
 const CACHE_SECONDES = 30;   // les écrans redemandent toutes les 30 s
-const VERSION = '70';   // à changer à chaque mise à jour du code : vide les caches
+const VERSION = '71';   // à changer à chaque mise à jour du code : vide les caches
 
 // Horaires prévus, format compact : "jours" = n° de grille pour chaque jour depuis "debut",
 // chaque ligne "g=" = minutes depuis minuit, écrites en écarts successifs.
@@ -792,7 +792,7 @@ const REGLAGES_DEFAUT = {
     // Écran fixe selon l'heure (jours : 0 = dimanche … 6 = samedi)
     plages: [{ debut: '07:00', fin: '09:00', jours: [1, 2, 3, 4, 5], page: 'transports' }]
   },
-  theme: { mode: 'auto', nuitDebut: 19, nuitFin: 7 },
+  theme: { mode: 'auto', style: 'organique', nuitDebut: 19, nuitFin: 7 },
   veille: { actif: true, debut: '23:00', fin: '07:00', reveil: 120 },
   // Accueil selon le moment de la journée : tuiles affichées et « demain d'abord » (agenda + météo)
   accueil: {
@@ -850,6 +850,7 @@ function nettoyerReglages(r) {
   const th = r.theme || {};
   res.theme = {
     mode: ['auto', 'soleil', 'jour', 'nuit'].indexOf(th.mode) >= 0 ? th.mode : 'auto',
+    style: ['organique', 'pixel', 'classique'].indexOf(th.style) >= 0 ? th.style : 'organique',
     nuitDebut: entier(th.nuitDebut, 0, 23, D.theme.nuitDebut), nuitFin: entier(th.nuitFin, 0, 23, D.theme.nuitFin)
   };
   const ve = r.veille || {};
