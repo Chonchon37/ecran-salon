@@ -600,7 +600,7 @@ function dessinerScene(){
   var cleHero = html.replace(/id="barre" style="width:[\d.]+%"/, '').replace(/<span id="pos">[^<]*<\/span>/, '');
   if (!regleVolume && cleHero !== dernierHero) { $('hero').innerHTML = html; dernierHero = cleHero; if (joue && url && !FONDS[url]) preparerFond(url); }
   dessinerFile(A, joue); majDodo();
-  $('radTiroir').innerHTML = M.radios && M.radios.length ? boutonsRadios(M).replace(/^<div class="radios">|<\/div>$/g, '') : '';
+  $('radTiroir').innerHTML = M.radios && M.radios.length ? '<div class="label" style="width:100%;margin:4px 5px 2px">Radios en direct</div>' + boutonsRadios(M).replace(/^<div class="radios">|<\/div>$/g, '') : '';
   $('radTiroir').style.display = M.radios && M.radios.length ? '' : 'none';
   // enceintes : pastilles (point vert = en lecture), la principale en premier
   var e = '';
@@ -610,7 +610,7 @@ function dessinerScene(){
       '<div class="en-n">' + echapper(L.nom) + (L.id === PRINCIPALE ? '<em>principale</em>' : '') + '</div></div>';
   }
   $('ens').innerHTML = e;
-  $('ouvrir').innerHTML = ic('liste') + 'Playlists';
+  $('ouvrir').innerHTML = ic('liste') + (M.radios && M.radios.length ? 'Playlists et radios' : 'Playlists');
   $('cible').innerHTML = echapper(A.nom);
   var f = '', pl = '';
   var C = compteActif(M);
@@ -645,17 +645,28 @@ function boutonsRadios(M){
 var FILE = null, FILE_T = 0, FILE_CLE = '';
 function dessinerFile(A, joue){
   var el = $('file'); if (!el) return;
-  var ok = joue && FILE && FILE.file && FILE.file.length && FILE.courant && A.titre && FILE.courant.toLowerCase() === A.titre.toLowerCase();
-  var h = '';
+  // Titre en cours = celui de la file, ou un titre de la file (on vient de passer au suivant) : on décale la liste
+  // en attendant la nouvelle file, au lieu de la faire disparaître
+  var liste = [], t = (A.titre || '').toLowerCase();
+  if (joue && FILE && FILE.file && FILE.courant && t) {
+    if (FILE.courant.toLowerCase() === t) liste = FILE.file;
+    else {
+      for (var q = 0; q < FILE.file.length; q++) if ((FILE.file[q].titre || '').toLowerCase() === t) { liste = FILE.file.slice(q + 1); break; }
+      if (Date.now() - FILE_T > 4000) { FILE_T = 0; setTimeout(chargerFile, 0); }   // morceau changé : nouvelle file tout de suite
+      if (!liste.length && FILE.dernier) liste = FILE.dernier;
+    }
+  }
+  if (liste.length && FILE) FILE.dernier = liste;
+  var ok = liste.length > 0, h = '';
   if (ok) {
     h = '<div class="label">À suivre</div>';
-    for (var i = 0; i < FILE.file.length; i++) {
-      var f = FILE.file[i];
+    for (var i = 0; i < liste.length; i++) {
+      var f = liste[i];
       h += '<div class="fi" data-file="' + (i + 1) + '">' + (f.image ? '<img src="' + echapper(f.image) + '" alt="">' : '<i></i>') +
         '<div><b>' + echapper(f.titre) + '</b>' + (f.artiste ? '<span>' + echapper(f.artiste) + '</span>' : '') + '</div></div>';
     }
   }
-  if (h !== FILE_CLE) { el.innerHTML = h; FILE_CLE = h; }
+  if (h !== el.getAttribute('data-h')) { el.innerHTML = h; el.setAttribute('data-h', h); }   // (nouvel élément après un changement de morceau : toujours rempli)
   var hero = $('hero'); hero.className = hero.className.replace(/\s*avec-file/g, '') + (ok ? ' avec-file' : '');
   // pas la place pour tout : on retire des titres en partant du dernier
   var rows = el.querySelectorAll('.fi'), inf = el.parentNode, max = hero.clientHeight - 48;
