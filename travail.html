@@ -84,6 +84,14 @@ body{color:var(--ink);font-family:Figtree,Roboto,"Segoe UI",Arial,sans-serif;fon
 .j .n{font-size:17px;font-weight:700;margin-top:8px;line-height:1.15;overflow:hidden;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow-wrap:break-word;-webkit-hyphens:auto;hyphens:auto}
 .j .t{font-size:15px;font-weight:600;color:var(--muted);margin-top:auto;padding-top:4px;white-space:nowrap}
 .j .r{font-size:16px;color:var(--muted);margin-top:8px}
+.j{position:relative;overflow:hidden}
+.j .bande{position:absolute;left:0;right:0;top:0;height:5px}
+.j .tr{display:flex;align-items:center;font-size:15px;font-weight:600;color:var(--muted);margin-top:10px;white-space:nowrap}
+.j .tr svg{width:18px;height:18px;margin-right:5px;flex:none}
+.j .km{font-size:14px;color:var(--muted);margin-top:2px;white-space:nowrap}
+.j .dep{margin-top:auto;padding-top:6px;font-size:14px;color:var(--muted);white-space:nowrap}
+.j .dep b{display:block;font-family:Fraunces,"Bricolage Grotesque",Figtree,Arial,sans-serif;font-size:24px;line-height:1.1;color:var(--ink);font-weight:600}
+.semaine .label small{font-size:14px;letter-spacing:.02em;text-transform:none;font-weight:600;margin-left:12px;opacity:.85}
 .j.libre{background:transparent;box-shadow:inset 0 0 0 1.5px var(--line)}
 .j.passe{opacity:.38}
 .j.auj{box-shadow:inset 0 0 0 3px var(--ink)}
@@ -298,18 +306,34 @@ function afficher(){
   var lundi = jourPlus(auj, -((auj.getDay() + 6) % 7)), vue = k0 < 14 ? jourPlus(auj, k0) : null, out = '';
   var weTravaille = false;
   for (d = 0; d < 14; d++) if (d % 7 >= 5 && duJour(liste, jourPlus(lundi, d)).length) weTravaille = true;
+  var nbJ = [0, 0], kmS = [0, 0];
   for (var s = 0; s < 2; s++) {
-    out += '<div class="semaine"><div class="label">' + (s === 0 ? 'Cette semaine' : 'Semaine prochaine') + '</div><div class="ligne">';
+    out += '<div class="semaine"><div class="label">' + (s === 0 ? 'Cette semaine' : 'Semaine prochaine') + '<small id="resume' + s + '"></small></div><div class="ligne">';
     for (d = 0; d < 7; d++) {
-      var jj = jourPlus(lundi, s * 7 + d), passe = jj < auj, Lx = passe ? [] : duJour(liste, jj), nx = lieux(Lx);
+      var jj = jourPlus(lundi, s * 7 + d), passe = jj < auj, Lx = duJour(liste, jj), nx = lieux(Lx);
       var cl = 'j' + (d >= 5 && !weTravaille ? ' we' : '') + (passe ? ' passe' : '') + (!passe && !nx ? ' libre' : '') +
         (jj.getTime() === auj.getTime() ? ' auj' : '') + (vue && jj.getTime() === vue.getTime() ? ' vise' : '');
-      out += '<div class="' + cl + '"><div class="j-t"><span>' + JOURS_C[jj.getDay()] + '</span><b>' + jj.getDate() + '</b></div>' +
-        (passe ? '' : (nx ? '<div class="n">' + lieuHtml(nx) + '</div><div class="t">' + heures(Lx, true) + '</div>' : '<div class="r">Repos</div>')) + '</div>';
+      // Chaque jour travaillé : le lieu (avec sa couleur), le temps de route et l'heure de départ
+      // aujourd'hui, à partir de 16 h (ou une fois la journée finie) : journée faite, plus d'heure de départ
+      var faite = jj.getTime() === auj.getTime() && k0 > 0;
+      var cj = '', T = nx && !passe ? trajetLieu(Lx) : null, hj = heures(Lx, true);
+      if (nx) {
+        if (!passe && !faite) { nbJ[s]++; if (T && T.km) kmS[s] += 2 * T.km; }
+        cj = '<i class="bande" style="background:' + teinte(nx) + '"></i><div class="n">' + lieuHtml(nx) + '</div>';
+        if (T && T.trouve && !passe) {
+          var dj = faite ? null : depart(T);
+          cj += '<div class="tr">' + VOITURE + dureeTxt(T.minutes) + '</div><div class="km">' + T.km + ' km</div>' +
+            (dj !== null || hj ? '<div class="dep">' + (hj ? hj : 'départ') + (dj !== null ? '<b>' + Math.floor(dj / 60) + ' h ' + pad(dj % 60) + '</b>' : '') + '</div>' : '');
+        } else if (hj) cj += '<div class="t">' + hj + '</div>';
+      } else if (!passe) cj = '<div class="r">Repos</div>';
+      out += '<div class="' + cl + '"><div class="j-t"><span>' + JOURS_C[jj.getDay()] + '</span><b>' + jj.getDate() + '</b></div>' + cj + '</div>';
     }
     out += '</div></div>';
   }
   $('sem').innerHTML = out;
+  // Résumé de chaque semaine (jours restants à travailler, kilomètres aller-retour)
+  for (s = 0; s < 2; s++) if (nbJ[s]) $('resume' + s).textContent = (s === 0 ? 'encore ' : '') + nbJ[s] + ' jour' + (nbJ[s] > 1 ? 's' : '') + (kmS[s] ? ' · ' + kmS[s] + ' km de route' : '');
+  chargerTrajetsJours(liste, auj);
 }
 
 // Temps en voiture depuis la maison jusqu'au centre Audilab du jour (calculé par le Worker, gardé ici par lieu)
@@ -348,6 +372,43 @@ function ajusterHero(){
   var h = $('hero'), L = h.querySelectorAll('.s-l'), i;
   for (i = 0; i < L.length; i++) L[i].style.display = '';
   for (i = L.length - 1; i >= 0 && h.scrollHeight > h.clientHeight + 1; i--) L[i].style.display = 'none';
+}
+// Temps de route de chaque lieu de la grille : un calcul par lieu (gardé 6 h), pas par jour
+var TRAJETS_LIEU = {}, LIEU_EN_COURS = {};
+function cleLieu(L){
+  var adr = ''; for (var a = 0; a < L.length; a++) if (L[a].adresse && L[a].adresse !== L[a].lieu) { adr = L[a].adresse; break; }
+  return lieux(L) + '|' + adr;
+}
+function trajetLieu(L){ var T = TRAJETS_LIEU[cleLieu(L)]; return T && T.r ? T.r : null; }
+// Heure de départ (en minutes) pour arriver à ARRIVEE, arrondie aux 5 min
+function depart(T){
+  var a = ARRIVEE.split(':'), dep;
+  if (T.depart) { var dd = new Date(T.depart); dep = dd.getHours() * 60 + dd.getMinutes(); }
+  else dep = parseInt(a[0], 10) * 60 + parseInt(a[1], 10) - T.minutes;
+  return Math.floor(dep / 5) * 5;
+}
+function chargerTrajetsJours(liste, auj){
+  if (enDemo()) return;
+  for (var k = 0; k < 14; k++) {
+    var j = jourPlus(auj, k), L = duJour(liste, j); if (!L.length) continue;
+    var c = cleLieu(L), T = TRAJETS_LIEU[c];
+    if ((T && Date.now() - T.t < 6 * 3600000) || LIEU_EN_COURS[c]) continue;
+    (function(c, j, lieu, adr){
+      LIEU_EN_COURS[c] = true;
+      var xhr = new XMLHttpRequest(), base = CONFIG.WORKER.replace(/\/agenda$/, '');
+      var arr = j.getFullYear() + '-' + pad(j.getMonth() + 1) + '-' + pad(j.getDate()) + 'T' + ARRIVEE;
+      xhr.open('GET', base + '/trajet?cle=' + encodeURIComponent(CLE) + '&lieu=' + encodeURIComponent(lieu) + '&adresse=' + encodeURIComponent(adr) + '&arrivee=' + arr, true);
+      xhr.timeout = 30000;
+      xhr.onload = function(){
+        var r = null; try { r = JSON.parse(xhr.responseText); } catch (e) {}
+        LIEU_EN_COURS[c] = false;
+        TRAJETS_LIEU[c] = { t: Date.now(), r: xhr.status === 200 && r ? r : { trouve: false } };
+        clearTimeout(chargerTrajetsJours.t); chargerTrajetsJours.t = setTimeout(afficher, 300);   // un seul redessin pour plusieurs réponses
+      };
+      xhr.onerror = xhr.ontimeout = function(){ LIEU_EN_COURS[c] = false; TRAJETS_LIEU[c] = { t: Date.now() - 5 * 3600000, r: null }; };
+      xhr.send();
+    })(c, j, lieux(L), c.split('|')[1]);
+  }
 }
 var enCours = {};
 var JOUR_VISE = null;
