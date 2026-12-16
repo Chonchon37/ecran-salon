@@ -239,6 +239,39 @@ html.nuit .day.loin{background:rgba(43,32,25,.6)}
 /* Page cachée (autre onglet ou veille) : animations en pause, rien à recalculer */
 html{touch-action:manipulation}
 html.cachee *,html.cachee *:before,html.cachee *:after{-webkit-animation-play-state:paused!important;animation-play-state:paused!important}
+
+/* À suivre (file d'attente Spotify) */
+.file{margin-top:18px;contain:layout style}
+.file .label{margin-bottom:4px}
+.fi{display:flex;align-items:center;padding:6px 8px;margin:0 -8px;border-radius:14px;cursor:pointer}
+.fi:active{background:rgba(127,127,127,.15)}
+.fi img,.fi i{width:40px;height:40px;border-radius:8px;flex:none;margin-right:12px;background:var(--card2);object-fit:cover}
+.fi div{min-width:0;flex:1}
+.fi b{display:block;font-size:17px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.fi span{display:block;font-size:15px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.fi.envoye{opacity:.45}
+.avec-file .titre{-webkit-line-clamp:2;font-size:46px}
+.avec-file .prog{margin-top:18px}.avec-file .ctl{margin-top:16px}.avec-file .vol{margin-top:14px}
+.avec-file .bt{width:70px;height:70px}.avec-file .bt.pp{width:92px;height:92px}.avec-file .bt.dodo{width:58px;height:58px}
+/* Minuteur de sommeil */
+.bt.dodo{width:62px;height:62px;margin-left:6px;position:relative}
+.bt.dodo svg{width:26px;height:26px}
+.bt.dodo b{font-size:19px;font-weight:800}
+.bt.dodo.on{background:var(--accent);color:var(--on-ink)}
+/* Rien en cours : reprendre, radios */
+.reprise{display:flex;align-items:center;margin-top:26px;padding:10px 22px 10px 10px;border-radius:999px;background:var(--accent);color:var(--on-ink);cursor:pointer;align-self:flex-start;max-width:100%;box-sizing:border-box}
+.reprise img,.reprise i{width:52px;height:52px;border-radius:50%;flex:none;margin-right:14px;object-fit:cover;background:rgba(255,255,255,.2);display:flex;align-items:center;justify-content:center}
+.reprise i svg{width:26px;height:26px}
+.reprise div{min-width:0}
+.reprise small{display:block;font-size:15px;font-weight:600;opacity:.8}
+.reprise b{display:block;font-size:21px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.second{display:inline-flex;align-items:center;margin-top:14px;font-size:18px;font-weight:700;padding:11px 20px;border-radius:999px;background:var(--card2);cursor:pointer;align-self:flex-start}
+.second svg{width:20px;height:20px;margin-right:10px}
+.radios{display:flex;flex-wrap:wrap;margin:6px -5px 0}
+.radios span{display:flex;align-items:center;font-size:17px;font-weight:700;padding:11px 16px;border-radius:16px;background:var(--card2);margin:5px;cursor:pointer;white-space:nowrap}
+.radios span svg{width:18px;height:18px;margin-right:8px;color:var(--accent)}
+.radios span.envoye{opacity:.45}
+.vide-radios{margin-top:24px}
 </style>
 </head>
 <body>
@@ -251,7 +284,7 @@ html.cachee *,html.cachee *:before,html.cachee *:after{-webkit-animation-play-st
   <div class="fond" id="fondTiroir"></div>
   <div class="card panneau">
     <div class="entete"><div class="label"><span id="titreListes">Lancer</span>&nbsp;sur <span id="cible" style="margin-left:6px;color:var(--ink)"></span></div><div id="aleatoire" class="alea on" data-alea="1"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 3h5v5"/><path d="M4 20 21 3"/><path d="M21 16v5h-5"/><path d="M15 15l6 6"/><path d="M4 4l5 5"/></svg>Aléatoire</div><div id="fermer">Fermer ✕</div></div>
-    <div class="fav" id="fav"></div><div class="pls" id="pls"></div><div class="note" id="note"></div>
+    <div class="radios" id="radTiroir"></div><div class="fav" id="fav"></div><div class="pls" id="pls"></div><div class="note" id="note"></div>
   </div>
 </div>
 <script>
@@ -333,7 +366,10 @@ var IC = {
   enceinte: '<rect x="6" y="2.5" width="12" height="19" rx="3"/><circle cx="12" cy="14.5" r="3.2"/><circle cx="12" cy="7" r="1"/>',
   coeur: '<path d="M12 20s-7-4.5-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.5-7 10-7 10z" fill="currentColor" stroke="none"/>',
   liste: '<path d="M4 6h12M4 12h12M4 18h8"/><path d="M17 15v6l4-3z" fill="currentColor" stroke="none"/>',
-  volume: '<path d="M11 5L6 9H3v6h3l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M18.5 5.5a9 9 0 0 1 0 13"/>'
+  volume: '<path d="M11 5L6 9H3v6h3l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M18.5 5.5a9 9 0 0 1 0 13"/>',
+  lune: '<path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/>',
+  radio: '<rect x="3" y="8" width="18" height="12" rx="2.5"/><path d="M7 8l9-4.5"/><circle cx="15.5" cy="14" r="2.6"/><path d="M6.5 12.5h3M6.5 15.5h3"/>',
+  reprendre: '<path d="M4 12a8 8 0 1 0 2.4-5.7"/><path d="M4 4v4.5h4.5"/><path d="M10 9v6l5-3z" fill="currentColor" stroke="none"/>'
 };
 function ic(n){ return SVG + IC[n] + '</svg>'; }
 var DEMO = { lecteurs: [
@@ -508,15 +544,24 @@ function dessinerScene(){
       '<div class="src"><span class="eq' + (A.etat === 'playing' ? '' : ' arret') + '"><i></i><i></i><i></i><i></i></span>' + echapper(A.nom) + (A.app ? ' · ' + echapper(A.app) : '') + '</div>' +
       '<div class="titre h">' + echapper(A.titre) + '</div>' + (A.artiste ? '<div class="artiste">' + echapper(A.artiste) + '</div>' : '') +
       (A.duree ? '<div class="prog"><div class="barre"><i id="barre" style="width:' + pc.toFixed(1) + '%"></i></div><div class="temps"><span id="pos">' + mmss(p) + '</span><span>' + mmss(A.duree) + '</span></div></div>' : '') +
-      '<div class="ctl"><div class="bt" data-a="precedent">' + ic('precedent') + '</div><div class="bt pp" data-a="lecture">' + ic(A.etat === 'playing' ? 'pause' : 'lecture') + '</div><div class="bt" data-a="suivant">' + ic('suivant') + '</div></div>' + vol + '</div>';
+      '<div class="ctl"><div class="bt" data-a="precedent">' + ic('precedent') + '</div><div class="bt pp" data-a="lecture">' + ic(A.etat === 'playing' ? 'pause' : 'lecture') + '</div><div class="bt" data-a="suivant">' + ic('suivant') + '</div>' +
+      '<div class="bt dodo" data-dodo="1" id="dodo">' + ic('lune') + '</div></div>' + vol + '<div class="file" id="file"></div></div>';
   } else {
+    // Rien en cours : reprendre la dernière playlist (ou radio) lancée d'ici, les radios en direct, le choix d'une playlist
+    var Dn = M.derniere, rep = '';
+    if (Dn && Dn.nom) rep = '<div class="reprise" data-reprise="1">' + (Dn.image ? '<img src="' + echapper(Dn.image) + '" alt="">' : '<i>' + ic(typeof Dn.radio === 'number' ? 'radio' : 'reprendre') + '</i>') +
+      '<div><small>Reprendre</small><b>' + echapper(Dn.nom) + '</b></div></div>';
     html = '<div class="pochette nue">' + ic('note') + '</div><div class="infos"><div class="src">' + echapper(A.nom) + '</div><div class="titre h">Rien en cours</div>' +
-      '<div class="texte-vide">Choisis une playlist pour la lancer sur cette enceinte, ou lance la musique depuis Spotify.</div>' +
-      '<div class="grand-bouton" data-ouvrir="1">' + ic('liste') + 'Choisir une playlist</div>' + vol + '</div>';
+      (rep ? rep : '<div class="texte-vide">Choisis une playlist pour la lancer sur cette enceinte, ou lance la musique depuis Spotify.</div>') +
+      '<div class="' + (rep ? 'second' : 'grand-bouton') + '" data-ouvrir="1">' + ic('liste') + 'Choisir une playlist</div>' +
+      (M.radios && M.radios.length ? '<div class="label vide-radios">Radios en direct</div>' + boutonsRadios(M) : '') + vol + '</div>';
   }
   // Économie : on ne reconstruit la scène (pochette, fond flouté) que si quelque chose d'affiché a changé
   var cleHero = html.replace(/id="barre" style="width:[\d.]+%"/, '').replace(/<span id="pos">[^<]*<\/span>/, '');
   if (!regleVolume && cleHero !== dernierHero) { $('hero').innerHTML = html; dernierHero = cleHero; if (joue && url && !FONDS[url]) preparerFond(url); }
+  dessinerFile(A, joue); majDodo();
+  $('radTiroir').innerHTML = M.radios && M.radios.length ? boutonsRadios(M).replace(/^<div class="radios">|<\/div>$/g, '') : '';
+  $('radTiroir').style.display = M.radios && M.radios.length ? '' : 'none';
   // enceintes : pastilles (point vert = en lecture), la principale en premier
   var e = '';
   for (var i = 0; i < M.lecteurs.length && i < 8; i++) {
@@ -551,6 +596,81 @@ function dessinerScene(){
   $('fav').innerHTML = f; $('pls').innerHTML = pl; $('pls').scrollTop = defil;
   $('fav').style.display = f ? '' : 'none'; $('pls').style.display = pl ? '' : 'none';
 }
+function boutonsRadios(M){
+  var r = '<div class="radios">';
+  for (var i = 0; i < M.radios.length; i++) r += '<span data-radio="' + i + '">' + ic('radio') + echapper(M.radios[i]) + '</span>';
+  return r + '</div>';
+}
+// ---------- À suivre : les 3 prochains titres de la file Spotify (toucher un titre = y aller directement) ----------
+var FILE = null, FILE_T = 0, FILE_CLE = '';
+function dessinerFile(A, joue){
+  var el = $('file'); if (!el) return;
+  var ok = joue && FILE && FILE.file && FILE.file.length && FILE.courant && A.titre && FILE.courant.toLowerCase() === A.titre.toLowerCase();
+  var h = '';
+  if (ok) {
+    h = '<div class="label">À suivre</div>';
+    for (var i = 0; i < FILE.file.length; i++) {
+      var f = FILE.file[i];
+      h += '<div class="fi" data-file="' + (i + 1) + '">' + (f.image ? '<img src="' + echapper(f.image) + '" alt="">' : '<i></i>') +
+        '<div><b>' + echapper(f.titre) + '</b>' + (f.artiste ? '<span>' + echapper(f.artiste) + '</span>' : '') + '</div></div>';
+    }
+  }
+  if (h !== FILE_CLE) { el.innerHTML = h; FILE_CLE = h; }
+  var hero = $('hero'); hero.className = hero.className.replace(/\s*avec-file/g, '') + (ok ? ' avec-file' : '');
+  // pas la place pour tout : on retire des titres en partant du dernier
+  var rows = el.querySelectorAll('.fi'), inf = el.parentNode, max = hero.clientHeight - 48;
+  function trop(){ return inf.offsetHeight > max; }
+  el.style.display = '';
+  for (var k = 0; k < rows.length; k++) rows[k].style.display = '';
+  for (k = rows.length - 1; k >= 0 && trop(); k--) rows[k].style.display = 'none';
+  if (rows.length && trop()) el.style.display = 'none';
+}
+function chargerFile(){
+  var A = actif(); if (enDemo() || !visible || !A || A.etat !== 'playing' || estTele(A)) return;
+  var M = D(); if (!M || !M.comptes || !M.comptes.length) return;
+  if (Date.now() - FILE_T < 18000) return;
+  FILE_T = Date.now();
+  var xhr = new XMLHttpRequest();
+  xhr.open('GET', CONFIG.WORKER + '/musique/file?cle=' + encodeURIComponent(CLE) + '&compte=' + encodeURIComponent((compteActif(M) || {}).id || ''), true);
+  xhr.timeout = 10000;
+  xhr.onload = function(){ try { var j = JSON.parse(xhr.responseText); if (xhr.status === 200 && j) { FILE = j; var B = actif(); if (B) dessinerFile(B, B.titre && (B.etat === 'playing' || B.etat === 'paused')); } } catch (e) {} };
+  xhr.send();
+}
+setInterval(chargerFile, 5000);
+// ---------- Minuteur de sommeil : 15, 30 ou 60 min, le volume baisse doucement la dernière minute ----------
+var DODO = null;   // { fin, id, vol }
+var DODO_CHOIX = [15, 30, 60];
+function majDodo(){
+  var b = $('dodo'); if (!b) return;
+  if (!DODO) { if (b.className !== 'bt dodo') { b.className = 'bt dodo'; b.innerHTML = ic('lune'); } return; }
+  var m = Math.max(1, Math.ceil((DODO.fin - Date.now()) / 60000));
+  b.className = 'bt dodo on'; b.innerHTML = '<b>' + m + '</b>';
+}
+function basculerDodo(){
+  var A = actif(); if (!A) return;
+  var reste = DODO ? Math.ceil((DODO.fin - Date.now()) / 60000) : 0, suivant = null;
+  for (var i = 0; i < DODO_CHOIX.length; i++) if (DODO_CHOIX[i] > reste + 1) { suivant = DODO_CHOIX[i]; break; }
+  if (DODO && DODO.vol !== null && DODO.baisse) envoyer({ action: 'volume', id: DODO.id, valeur: DODO.vol });   // annulé pendant la baisse : volume rendu
+  DODO = suivant ? { fin: Date.now() + suivant * 60000, id: A.id, vol: (A.volume !== null && A.volume !== undefined) ? A.volume : null, baisse: false } : null;
+  toast(DODO ? 'Arrêt de la musique dans ' + suivant + ' min' : 'Minuteur de sommeil annulé');
+  majDodo();
+}
+setInterval(function(){
+  if (!DODO) return;
+  var reste = DODO.fin - Date.now(), L = D() && D().lecteurs, A = null;
+  for (var i = 0; L && i < L.length; i++) if (L[i].id === DODO.id) A = L[i];
+  if (A && A.etat !== 'playing' && !DODO.baisse) { DODO = null; majDodo(); return; }   // déjà arrêtée à la main
+  if (reste <= 60000 && reste > 0 && DODO.vol) {   // dernière minute : 6 paliers vers le silence
+    var cible = Math.round(DODO.vol * reste / 60000);
+    if (DODO.dernier === undefined || DODO.dernier - cible >= Math.max(1, DODO.vol / 6)) { DODO.baisse = true; DODO.dernier = cible; envoyer({ action: 'volume', id: DODO.id, valeur: cible }); }
+  }
+  if (reste <= 0) {
+    var d = DODO; DODO = null;
+    envoyer({ action: 'lecture', id: d.id }, function(){ if (d.vol !== null) setTimeout(function(){ envoyer({ action: 'volume', id: d.id, valeur: d.vol }); }, 3000); });
+    toast('Bonne nuit');
+  }
+  majDodo();
+}, 5000);
 function charger(){
   if (enDemo()) { dessiner(); return; }
   var xhr = new XMLHttpRequest();
@@ -618,6 +738,19 @@ $('aleatoire').addEventListener('click', function(e){ e.stopPropagation(); ALEAT
 document.addEventListener('click', function(e){
   var el = e.target;
   for (var o = el; o && o.getAttribute; o = o.parentNode) if (o.getAttribute('data-ouvrir')) { tiroir(true); return; }
+  // minuteur, file d'attente, reprise, radios
+  for (o = el; o && o.getAttribute; o = o.parentNode) {
+    var A0 = actif(), M0 = D();
+    if (o.getAttribute('data-dodo')) { basculerDodo(); return; }
+    if (o.getAttribute('data-file') && A0) { o.className = 'fi envoye'; envoyer({ action: 'file', id: A0.id, n: parseInt(o.getAttribute('data-file'), 10), compte: FILE && FILE.compte }); FILE_T = 0; setTimeout(chargerFile, 1500); return; }
+    if (o.getAttribute('data-radio') !== null && A0) { o.className = 'envoye'; var nr = M0.radios[parseInt(o.getAttribute('data-radio'), 10)]; toast(nr + ' sur ' + A0.nom + '…');
+      envoyer({ action: 'radio', id: A0.id, radio: parseInt(o.getAttribute('data-radio'), 10) }, function(ok){ toast(ok ? 'C\'est parti : ' + nr : 'La radio n\'a pas démarré'); });
+      setTimeout(function(){ tiroir(false); }, 700); setTimeout(charger, 4000); return; }
+    if (o.getAttribute('data-reprise') && A0 && M0.derniere) { var Dr = M0.derniere; o.style.opacity = '.6'; toast('Reprise de ' + Dr.nom + '…');
+      if (typeof Dr.radio === 'number') envoyer({ action: 'radio', id: A0.id, radio: Dr.radio }, function(ok){ toast(ok ? 'C\'est parti : ' + Dr.nom : 'La radio n\'a pas démarré'); });
+      else envoyer({ action: 'playlist', id: A0.id, compte: Dr.compte, index: Dr.index, aleatoire: ALEATOIRE }, function(ok, j){ toast(ok ? 'C\'est parti sur ' + A0.nom : 'La musique n\'a pas démarré' + (j && j.erreur ? ' : ' + j.erreur : '')); });
+      setTimeout(charger, 5000); setTimeout(charger, 10000); return; }
+  }
   while (el && el.getAttribute && el.getAttribute('data-a') === null && el.getAttribute('data-l') === null && el.getAttribute('data-f') === null && el.getAttribute('data-p') === null && el.getAttribute('data-c') === null) el = el.parentNode;
   if (!el || !el.getAttribute) return;
   var A = actif(); if (!A) return;

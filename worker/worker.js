@@ -33,7 +33,7 @@ const FLUX_TR = 'https://data.filbleu.fr/ws-tr/gtfs-rt/opendata/trip-updates';
 const FLUX_ALERTES = 'https://data.filbleu.fr/ws-tr/gtfs-rt/opendata/service-alerts';
 const FLUX_INCIDENTS = 'https://www.filbleu.fr/rss-incident.xml';   // l'info trafic du site filbleu.fr (travaux, déviations…)
 const CACHE_SECONDES = 30;   // les écrans redemandent toutes les 30 s
-const VERSION = '69';   // à changer à chaque mise à jour du code : vide les caches
+const VERSION = '70';   // à changer à chaque mise à jour du code : vide les caches
 
 // Horaires prévus, format compact : "jours" = n° de grille pour chaque jour depuis "debut",
 // chaque ligne "g=" = minutes depuis minuit, écrites en écarts successifs.
@@ -1835,6 +1835,66 @@ function messageEchec(nom, essais) {
   const m = /"message"\s*:\s*"([^"]{3,110})/.exec(sc);
   return 'Spotcast n\'a pas pu lancer « ' + nom + ' »' + (m ? ' : ' + m[1] : ' (erreur ' + sc.slice(9, 12) + ')');
 }
+// Radios en direct (flux publics), lancées sur une enceinte par Home Assistant
+const RADIOS = [
+  { nom: 'FIP', url: 'https://icecast.radiofrance.fr/fip-hifi.aac' },
+  { nom: 'France Inter', url: 'https://icecast.radiofrance.fr/franceinter-hifi.aac' },
+  { nom: 'Nova', url: 'https://novazz.ice.infomaniak.ch/novazz-128.mp3' },
+  { nom: 'France Culture', url: 'https://icecast.radiofrance.fr/franceculture-hifi.aac' },
+  { nom: 'Mouv\'', url: 'https://icecast.radiofrance.fr/mouv-hifi.aac' },
+  { nom: 'FIP Groove', url: 'https://icecast.radiofrance.fr/fipgroove-hifi.aac' },
+];
+// File d'attente Spotify (3 prochains titres) du compte qui joue ; gardée 15 s pour ménager l'API Spotify
+async function fileSpotify(env, compteVoulu) {
+  const m = E(env).FILE_MEMO;
+  if (m && Date.now() - m.t < 15000 && m.c === (compteVoulu || '')) return m.r;
+  let res = { file: [] };
+  const comptes = COMPTES_SPOTIFY.indexOf(compteVoulu) >= 0 ? [compteVoulu].concat(COMPTES_SPOTIFY.filter(c => c !== compteVoulu)) : COMPTES_SPOTIFY;
+  for (const c of comptes) {
+    const r = await spotify(env, c, '/me/player/queue').catch(() => null);
+    if (!r || !r.ok) continue;
+    const j = await r.json().catch(() => null);
+    if (!j || !j.currently_playing) continue;
+    const titre = x => ({ titre: String(x.name || '').slice(0, 80), artiste: (x.artists || x.show && [x.show] || []).map(a => a.name).join(', ').slice(0, 60),
+      image: ((x.album && x.album.images) || x.images || []).slice(-1).map(i => i.url)[0] || null });
+    res = { compte: c, courant: j.currently_playing.name || '', file: (j.queue || []).slice(0, 3).map(titre) };
+    break;
+  }
+  E(env).FILE_MEMO = { t: Date.now(), c: compteVoulu || '', r: res };
+  return res;
+}
+// Dernière playlist ou radio lancée depuis le cadre (pour « Reprendre » quand rien ne joue)
+async function lireDerniere(env) {
+  const m = E(env).DERNIERE_MEMO;
+  if (m && Date.now() - m.t < 60000) return m.v;
+  const v = await env.REGLAGES.get(cleKV(env, 'musique-derniere'), 'json').catch(() => null);
+  E(env).DERNIERE_MEMO = { t: Date.now(), v };
+  return v;
+}
+async function noterDerniere(env, corps) {
+  let v = null;
+  if (corps.action === 'radio') { const r = RADIOS[parseInt(corps.radio, 10)]; if (r) v = { radio: parseInt(corps.radio, 10), nom: r.nom }; }
+  if (corps.action === 'playlist') {
+    const compte = COMPTES_SPOTIFY.indexOf(corps.compte) >= 0 ? corps.compte : 'moi';
+    const L = await playlistsSpotify(env, compte).catch(() => null), p = L && L[parseInt(corps.index, 10)];
+    if (p) v = { compte, uri: p.uri, nom: p.nom, image: p.image || null };
+  }
+  if (!v) return;
+  v.quand = Date.now();
+  E(env).DERNIERE_MEMO = { t: Date.now(), v };
+  await env.REGLAGES.put(cleKV(env, 'musique-derniere'), JSON.stringify(v)).catch(() => null);
+}
+// « Reprendre » : retrouve la place actuelle de la playlist dans la liste du compte (elle peut avoir bougé)
+async function avecDerniere(env, res) {
+  if (!res || res.absent) return res;
+  const d = await lireDerniere(env).catch(() => null);
+  if (d && d.uri) {
+    const L = await playlistsSpotify(env, d.compte).catch(() => null), i = L ? L.findIndex(p => p.uri === d.uri) : -1;
+    res.derniere = i >= 0 ? { compte: d.compte, index: i, nom: d.nom, image: d.image } : null;
+  } else if (d && typeof d.radio === 'number' && sourceMusique(env) === 'ha') res.derniere = { radio: d.radio, nom: d.nom };
+  res.radios = sourceMusique(env) === 'ha' ? RADIOS.map(r => r.nom) : [];
+  return res;
+}
 async function actionMusique(env, c) {
   const id = String(c.id || '');
   if (!/^media_player\.[a-z0-9_]+$/.test(id)) return { ok: false, erreur: 'Enceinte inconnue' };
@@ -1862,6 +1922,11 @@ async function actionMusique(env, c) {
       }).then(r => ({ ok: r.ok, statut: r.status, enceintes: ids.length }));
     }
     return appel('media_player/volume_set', { volume_level: niveau });
+  }
+  if (c.action === 'radio') {
+    const r = RADIOS[parseInt(c.radio, 10)];
+    if (!r) return { ok: false, erreur: 'Radio inconnue' };
+    return appel('media_player/play_media', { media_content_id: r.url, media_content_type: 'music', extra: { title: r.nom, metadata: { metadataType: 0, title: r.nom } } });
   }
   if (c.action === 'playlist') {
     const compte = COMPTES_SPOTIFY.indexOf(c.compte) >= 0 ? c.compte : 'moi';
@@ -2204,13 +2269,25 @@ export default {
       if (chemin === '/spotify/connexion') return estAdmin ? await connexionSpotify(env, url) : repondre({ erreur: 'Clé admin requise' }, 403, entetes);
       if (chemin === '/sonos/connexion') return estAdmin ? await connexionSonos(env) : repondre({ erreur: 'Clé admin requise' }, 403, entetes);
       if (chemin === '/sonos/deconnexion' && request.method === 'POST') return repondre(estAdmin ? await deconnexionSonos(env) : { erreur: 'Clé admin requise' }, estAdmin ? 200 : 403, entetes);
-      if (chemin === '/musique') { const src = sourceMusique(env); return repondre(await (src === 'sonos' ? construireSonos(env) : src === 'spotify' ? construireSpotify(env) : construireMusique(env)), 200, entetes); }
+      if (chemin === '/musique') { const src = sourceMusique(env); return repondre(await avecDerniere(env, await (src === 'sonos' ? construireSonos(env) : src === 'spotify' ? construireSpotify(env) : construireMusique(env))), 200, entetes); }
+      if (chemin === '/musique/file') return repondre(await fileSpotify(env, url.searchParams.get('compte') || ''), 200, entetes);
       if (chemin === '/musique/pochette') return await pochetteMusique(env, url.searchParams.get('id') || '');
       if (chemin === '/musique/action' && request.method === 'POST') {
         let corps = {};
         try { corps = JSON.parse(await request.text()); } catch (e) {}
         const cible = String(corps.id || '');
-        return repondre(await (/^sonos:/.test(cible) ? actionSonos(env, corps) : /^spotify:/.test(cible) ? actionSpotify(env, corps) : actionMusique(env, corps)), 200, entetes);
+        // Passer directement à un titre de la file d'attente : « suivant » n fois sur le compte Spotify qui joue
+        if (corps.action === 'file') {
+          const n = Math.min(5, Math.max(1, parseInt(corps.n, 10) || 1)), F = await fileSpotify(env, corps.compte || '');
+          if (!F.compte) return repondre({ ok: false, erreur: 'Rien ne joue sur Spotify' }, 200, entetes);
+          let ok = true;
+          for (let i = 0; i < n && ok; i++) { const r = await spotify(env, F.compte, '/me/player/next', { method: 'POST' }); ok = !!(r && (r.ok || r.status === 204)); if (i < n - 1) await attendre(450); }
+          E(env).FILE_MEMO = null; E(env).MUSIQUE_MEMO = null;
+          return repondre({ ok }, 200, entetes);
+        }
+        const rep = await (/^sonos:/.test(cible) ? actionSonos(env, corps) : /^spotify:/.test(cible) ? actionSpotify(env, corps) : actionMusique(env, corps));
+        if (rep && rep.ok !== false && (corps.action === 'playlist' || corps.action === 'radio')) await noterDerniere(env, corps).catch(() => null);
+        return repondre(rep, 200, entetes);
       }
       if (chemin === '/vigilance') return await avecCache('vigilance-' + env.CADRE, 300, async () => {
         // Météo-France en direct si la clé est là (repli sur Home Assistant en cas d'échec)
