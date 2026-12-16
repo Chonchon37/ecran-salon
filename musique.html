@@ -341,7 +341,8 @@ body.immersif:not(.seul) #hero .ambiance{display:none}
 @keyframes vague{from{transform:translateX(0)}to{transform:translateX(-26px)}}
 #hero .temps{font-size:16px;margin-top:10px}
 /* commandes en groupe : lecture/pause large */
-#hero .ctl{justify-content:flex-start;margin-top:30px}
+#hero .ctl{justify-content:center;margin-top:30px}
+#hero .ctl .bt:last-child{margin-right:0}
 #hero .bt{width:84px;height:84px;margin:0 14px 0 0;border-radius:42px}
 #hero .bt.pp{width:150px;height:96px;border-radius:30px}
 #hero .bt.pp svg{width:40px;height:40px}
@@ -402,8 +403,17 @@ body.immersif:not(.seul) #hero .ambiance{display:none}
 .lz-p .pl{width:25%!important}
 .lz-p .pl div{height:104px!important;background:rgba(127,127,127,.14)!important;border-radius:22px!important}
 .lz-b{flex:none;padding-top:12px;position:relative}
-.lz-b .encs{margin-top:0;display:inline-flex}
+.lz-b .encs{margin-top:0}
+.lz-b .vp{flex:none;width:440px;margin:0 0 0 14px;height:54px;border-radius:27px}
+.lz-b .vp svg{top:15px}.lz-b .vp b{line-height:54px}
 .lz-b .menuEns{bottom:64px}
+
+/* bas de la colonne gauche : enceintes + minuteur côte à côte */
+.bas-g{position:relative;margin-top:auto;display:flex;align-items:center}
+.bas-g .encs{margin-top:0;flex:1;min-width:0;max-width:none}
+.bas-g .act{flex:none;height:54px;border-radius:27px;padding:0 20px;margin-left:12px}
+.bas-g .act.on{padding:0 18px}
+.lz-b .bas-g .encs{flex:none;max-width:300px}
 </style>
 </head>
 <body>
@@ -678,7 +688,8 @@ function dessinerScene(){
   var vol = A.volume !== null && A.volume !== undefined ? '<div class="vol">' + ic('volume') + '<span class="vb moins' + (A.volume <= 0 ? ' inactif' : '') + '" data-pas="-5">−</span><input type="range" id="vol" min="0" max="100" step="1" value="' + A.volume + '"><span class="vb plus' + (A.volume >= 100 ? ' inactif' : '') + '" data-pas="5">+</span><b id="volv">' + A.volume + '</b></div>' : '';
   // Petit menu des enceintes (bas gauche) et actions de la colonne de droite
   var encs = '<div class="encs" data-encs="1">' + ic(A.etat === 'playing' ? 'note' : 'enceinte') + '<span>' + echapper(A.nom) + '</span>' + (M.lecteurs.length > 1 ? '<em>▾</em>' : '') + '</div><div class="menuEns' + (MENU_ENS ? ' on' : '') + '" id="menuEns"></div>';
-  var acts = '<div class="acts"><div class="rang"><div class="act" data-dodo="1" id="dodo">' + ic('lune') + 'Minuteur</div></div>' +
+  var dodo = '<div class="act" data-dodo="1" id="dodo">' + ic('lune') + 'Minuteur</div>';
+  var acts = '<div class="acts">' +
     '<div class="act grand" data-ouvrir="1">' + ic('liste') + (M.radios && M.radios.length ? 'Playlists et radios' : 'Playlists') + '</div></div>';
   var vp = A.volume !== null && A.volume !== undefined ? '<div class="vp">' + '<i class="vf" id="vf" style="width:' + A.volume + '%"></i>' + ic('volume') + '<b id="volv">' + A.volume + '</b><input type="range" id="vol" min="0" max="100" step="1" value="' + A.volume + '"></div>' : '';
   if (joue) {
@@ -686,7 +697,7 @@ function dessinerScene(){
     var p = position(A), pc = A.duree ? p / A.duree * 100 : 0;
     var url = A.image && !enDemo() ? CONFIG.WORKER + '/musique/pochette?cle=' + encodeURIComponent(CLE) + '&id=' + encodeURIComponent(A.id) + '&v=' + encodeURIComponent(A.image) : '';
     html = '<div class="ambiance' + (url ? (FONDS[url] ? ' pret' : '') : ' sans') + '" id="ambiance"' + (url && FONDS[url] ? ' style="background-image:url(' + FONDS[url].flou + ')"' : '') + '></div>' +
-      '<div class="col-g"><div class="pochette' + (A.etat === 'playing' ? ' joue' : '') + (url ? '' : ' nue') + '">' + img + '</div>' + vp + encs + '</div>' +
+      '<div class="col-g"><div class="pochette' + (A.etat === 'playing' ? ' joue' : '') + (url ? '' : ' nue') + '">' + img + '</div>' + vp + '<div class="bas-g">' + encs + dodo + '</div></div>' +
       '<div class="col-c">' + (enDemo() ? '<div class="src">Exemple</div>' : '') +
       '<div class="titre h">' + echapper(A.titre) + '</div>' + (A.artiste ? '<div class="artiste">' + echapper(A.artiste) + '</div>' : '') +
       (A.duree ? '<div class="prog"><div class="barre' + (A.etat === 'playing' ? '' : ' arret') + '"><i id="barre" style="width:' + pc.toFixed(1) + '%"><b></b></i></div><div class="temps"><span id="pos">' + mmss(p) + '</span><span>' + mmss(A.duree) + '</span></div></div>' : '') +
@@ -718,7 +729,7 @@ function dessinerScene(){
     } else if (!g) g = '<div class="texte-vide">Lance la musique depuis Spotify : elle s\'affichera ici.</div>';
     html = '<div class="lanceur"><div class="lz-h"><div class="titre h">Que veux-tu écouter ?</div>' + rep +
       '<div class="alea' + (ALEATOIRE ? ' on' : '') + '" data-alea="1">' + ic('alea') + 'Aléatoire</div></div>' +
-      '<div class="lz-corps" id="lzCorps">' + g + '</div><div class="lz-b">' + encs + '</div></div>';
+      '<div class="lz-corps" id="lzCorps">' + g + '</div><div class="lz-b"><div class="bas-g">' + encs + vp + '</div></div></div>';
   }
   // Économie : on ne reconstruit la scène (pochette, fond flouté) que si quelque chose d'affiché a changé
   var cleHero = html.replace(/id="barre" style="width:[\d.]+%"/, '').replace(/<span id="pos">[^<]*<\/span>/, '');
