@@ -333,7 +333,10 @@ body.immersif #hero.scene-lecture,html.nuit body.immersif #hero.scene-lecture{ba
 #hero .barre i{position:relative;display:block;height:16px;border-radius:0;background:transparent;overflow:hidden}
 #hero .barre i b{position:absolute;left:0;top:0;bottom:0;width:2000px;background:var(--accent);-webkit-mask-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='26' height='16'%3E%3Cpath d='M0 8 Q6.5 2 13 8 T26 8' fill='none' stroke='%23000' stroke-width='4.2' stroke-linecap='round'/%3E%3C/svg%3E");-webkit-mask-repeat:repeat-x;mask-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='26' height='16'%3E%3Cpath d='M0 8 Q6.5 2 13 8 T26 8' fill='none' stroke='%23000' stroke-width='4.2' stroke-linecap='round'/%3E%3C/svg%3E");mask-repeat:repeat-x;will-change:transform;-webkit-animation:vague 1.3s linear infinite;animation:vague 1.3s linear infinite}
 #hero .barre.arret i b{-webkit-animation:none;animation:none;-webkit-mask-image:none;mask-image:none;top:6px;bottom:auto;height:4px;border-radius:4px}
-#hero .barre i:after{right:-6px;width:12px;height:12px;margin-top:-6px}
+#hero .barre i:after{display:none}
+/* Dans le cadre, pendant la lecture : le fond aux couleurs de la pochette vient de l'écran principal (barre du bas comprise),
+   on ne superpose pas un second fond dans la page */
+body.immersif:not(.seul) #hero .ambiance{display:none}
 @-webkit-keyframes vague{from{-webkit-transform:translateX(0)}to{-webkit-transform:translateX(-26px)}}
 @keyframes vague{from{transform:translateX(0)}to{transform:translateX(-26px)}}
 #hero .temps{font-size:16px;margin-top:10px}
