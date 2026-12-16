@@ -736,6 +736,7 @@ function changerMusique(joue){
   musiqueMaison = joue;
   if (!joue && S[actuel] && S[actuel].id === 'musique') { pauseJusqua = 0; majPause(); afficher(0); }   // fin de la musique : retour à l'accueil
   else if (pauseJusqua <= Date.now()) programmer();
+  else majPause();
   majVeille();
 }
 function indexSlide(id){ for (var i = 0; S && i < S.length; i++) if (S[i].id === id) return i; return -1; }
@@ -777,7 +778,10 @@ function mettreEnPause(){
 }
 function majPause(){
   var reste = pauseJusqua - Date.now();
-  if (reste > 0) animerAnneau(reste / 1000, -1);   // pause : l'anneau orange se vide jusqu'à la reprise
+  // musique en cours sur l'onglet Musique : il reste affiché de toute façon, pas de compte à rebours
+  var musiqueFixe = musiqueMaison && S[actuel] && S[actuel].id === 'musique';
+  if (reste > 0 && !musiqueFixe) animerAnneau(reste / 1000, -1);   // pause : l'anneau orange se vide jusqu'à la reprise
+  else if (musiqueFixe) animerAnneau(0, 1);
 }
 zonePause.addEventListener('click', function(){ pauseJusqua = 0; majPause(); programmer(); });
 
