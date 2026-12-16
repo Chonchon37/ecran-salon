@@ -33,7 +33,7 @@ const FLUX_TR = 'https://data.filbleu.fr/ws-tr/gtfs-rt/opendata/trip-updates';
 const FLUX_ALERTES = 'https://data.filbleu.fr/ws-tr/gtfs-rt/opendata/service-alerts';
 const FLUX_INCIDENTS = 'https://www.filbleu.fr/rss-incident.xml';   // l'info trafic du site filbleu.fr (travaux, déviations…)
 const CACHE_SECONDES = 30;   // les écrans redemandent toutes les 30 s
-const VERSION = '71';   // à changer à chaque mise à jour du code : vide les caches
+const VERSION = '72';   // à changer à chaque mise à jour du code : vide les caches
 
 // Horaires prévus, format compact : "jours" = n° de grille pour chaque jour depuis "debut",
 // chaque ligne "g=" = minutes depuis minuit, écrites en écarts successifs.
@@ -929,6 +929,7 @@ function nettoyerReglages(r) {
     if (res.musique.favoris.length >= 8) break;
   }
   res.musique.masques = (Array.isArray(mu.masques) ? mu.masques : []).filter(x => /^media_player\.[a-z0-9_]+$/.test(x)).slice(0, 20);
+  res.musique.preferee = typeof mu.preferee === 'string' && /^(media_player\.[a-z0-9_]+|sonos:[\w:.-]+|spotify:[\w:.-]+)$/.test(mu.preferee) ? mu.preferee : '';
   res.message = texte(r.message, 140);
   const TYPES_DECHETS = ['ordures', 'tri', 'verre', 'vegetaux', 'encombrants', 'autre'];
   res.dechets = (Array.isArray(r.dechets) ? r.dechets : []).map(d => ({
@@ -1894,6 +1895,8 @@ async function avecDerniere(env, res) {
     res.derniere = i >= 0 ? { compte: d.compte, index: i, nom: d.nom, image: d.image } : null;
   } else if (d && typeof d.radio === 'number' && sourceMusique(env) === 'ha') res.derniere = { radio: d.radio, nom: d.nom };
   res.radios = sourceMusique(env) === 'ha' ? RADIOS.map(r => r.nom) : [];
+  // Enceinte préférée (admin) : affichée par défaut et en premier sur l'onglet Musique
+  try { const R = await lireReglages(env); res.preferee = R.reglages.musique.preferee || ''; } catch (e) {}
   return res;
 }
 async function actionMusique(env, c) {

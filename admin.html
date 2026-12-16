@@ -454,6 +454,11 @@ button.discret{background:transparent;color:var(--muted);padding:8px 10px;font-s
       <button type="button" id="connecterSpotify" data-compte="moi">Connecter Spotify</button>
       <button type="button" id="connecterSpotify2" data-compte="flo">Connecter Spotify</button>
     </section>
+    <section data-groupe="maison" data-module="musique">
+      <h2>Enceinte préférée</h2>
+      <p class="aide">L'enceinte choisie par défaut sur l'onglet Musique (et en tête de la liste). Vide : « Maison ».</p>
+      <select id="enceintePreferee" style="width:100%"><option value="">Maison (toutes les enceintes Google)</option></select>
+    </section>
     <section data-groupe="maison" data-module="musiqueHA">
       <h2>Favoris musique</h2>
       <p class="aide">Boutons de la tuile Musique quand rien ne joue (8 au plus). Chaque bouton envoie une phrase à l'Assistant Google ; <b>{enceinte}</b> est remplacé par l'enceinte choisie sur l'écran. Exemple : « Joue ma playlist Soirée sur Spotify sur {enceinte} ».</p>
@@ -578,6 +583,7 @@ function remplir() {
   majVeille();
   dessinerDispo(); dessinerMoments();
   dessinerSlides(); dessinerPlages(); dessinerLignes(); dessinerDechets(); dessinerAgendas(); dessinerFavoris(); etatSpotify();
+  dessinerPreferee();
   $('lumieres').innerHTML = $('modes').innerHTML = $('eteindre').innerHTML = '<p class="vide">Lecture de Home Assistant…</p>';
   majResume();
 }
@@ -1007,6 +1013,16 @@ brancherChoix($('eteindre'), () => (R.reglages.maison.eteindre = R.reglages.mais
 
 /* ---------- Musique : favoris (phrases pour l'Assistant Google) ---------- */
 function favoris() { R.reglages.musique = R.reglages.musique || { favoris: [], masques: [] }; return R.reglages.musique.favoris; }
+// Enceinte préférée : liste des enceintes vues par le serveur
+async function dessinerPreferee() {
+  const sel = $('enceintePreferee'); if (!sel) return;
+  const voulue = (R.reglages.musique && R.reglages.musique.preferee) || '';
+  let L = [];
+  try { const j = await fetch(WORKER + '/musique?cle=' + encodeURIComponent(CLE) + (CADRE_ID ? '&cadre=' + CADRE_ID : '') + '&t=' + Date.now()).then(r => r.json()); L = j.lecteurs || []; } catch (e) {}
+  sel.innerHTML = '<option value="">Maison (par défaut)</option>' + L.filter(l => l.id !== 'media_player.maison').map(l => '<option value="' + l.id + '">' + l.nom.replace(/</g, '&lt;') + '</option>').join('');
+  if (voulue && !L.some(l => l.id === voulue)) sel.innerHTML += '<option value="' + voulue + '">' + voulue + '</option>';
+  sel.value = voulue;
+}
 function dessinerFavoris() {
   const F = favoris();
   $('favorisMusique').innerHTML = F.length ? F.map((f, i) => `<div class="ligne" style="gap:8px;margin-bottom:8px">
@@ -1016,6 +1032,7 @@ function dessinerFavoris() {
   $('ajoutFavori').disabled = F.length >= 8;
 }
 $('favorisMusique').addEventListener('input', e => { const i = e.target.dataset.fav; if (i !== undefined) { favoris()[+i][e.target.dataset.champ] = e.target.value; aChange(); } });
+$('enceintePreferee').addEventListener('change', e => { R.reglages.musique = R.reglages.musique || { favoris: [], masques: [] }; R.reglages.musique.preferee = e.target.value; aChange(); });
 $('favorisMusique').addEventListener('click', e => { const i = e.target.dataset.favRetirer; if (i !== undefined) { favoris().splice(+i, 1); dessinerFavoris(); aChange(); } });
 ['connecterSpotify', 'connecterSpotify2'].forEach(id => $(id).addEventListener('click', () => { window.open(WORKER + '/spotify/connexion?cle=' + encodeURIComponent(CLE) + (CADRE_ID ? '&cadre=' + CADRE_ID : '') + '&compte=' + $(id).dataset.compte, '_blank'); }));
 function etatSpotify() {

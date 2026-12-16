@@ -643,9 +643,12 @@ var donnees = null, choisi = null, compteChoisi = null, regleVolume = false, vis
 function D(){ return enDemo() ? DEMO : donnees; }
 // Enceinte principale : « Maison » (toutes les enceintes) ; les autres sont secondaires
 var PRINCIPALE = 'media_player.maison';
+// Enceinte préférée (réglage de l'admin, sinon « Maison ») : choisie par défaut et en tête du menu
+function preferee(){ var M = D(); return (M && M.preferee) || PRINCIPALE; }
 function ordonner(M){
   if (!M || M.ordonne) return;
-  M.lecteurs.sort(function(a, b){ return (a.id === PRINCIPALE ? 0 : 1) - (b.id === PRINCIPALE ? 0 : 1) || (a.nom < b.nom ? -1 : a.nom > b.nom ? 1 : 0); });
+  var PF = preferee();
+  M.lecteurs.sort(function(a, b){ return (a.id === PF ? 0 : 1) - (b.id === PF ? 0 : 1) || (a.nom < b.nom ? -1 : a.nom > b.nom ? 1 : 0); });
   M.ordonne = true;
 }
 // La barre de son Sonos qui diffuse le son de la télé : ce n'est pas de la musique
@@ -654,7 +657,8 @@ function actif(){
   var M = D(); if (!M || !M.lecteurs.length) return null;
   ordonner(M);
   var L = M.lecteurs, i, P = null;
-  for (i = 0; i < L.length; i++) if (L[i].id === PRINCIPALE) P = L[i];
+  for (i = 0; i < L.length; i++) if (L[i].id === preferee()) P = L[i];
+  if (!P) for (i = 0; i < L.length; i++) if (L[i].id === PRINCIPALE) P = L[i];
   if (choisi) for (i = 0; i < L.length; i++) if (L[i].id === choisi) return L[i];
   // ce qui joue d'abord (la principale en priorité), sinon la principale
   if (P && P.etat === 'playing' && P.titre) return P;
