@@ -355,9 +355,16 @@ body.immersif:not(.seul) #hero .ambiance{display:none}
 /* colonne de droite */
 .col-d .file{margin-top:0!important;flex:none}
 .col-d .file .label{margin-bottom:12px}
-.col-d .fi{padding:10px;margin:0 0 10px;border-radius:20px;background:rgba(127,127,127,.12)}
-.col-d .fi img,.col-d .fi i{width:52px;height:52px;border-radius:14px}
-.col-d .fi b{font-size:18px}
+.col-d .fi{padding:7px 10px 7px 7px;margin:0 0 8px;border-radius:18px;background:rgba(127,127,127,.12)}
+.col-d .fi img,.col-d .fi i{width:46px;height:46px;border-radius:12px}
+.col-d .fi b{font-size:17px}
+/* titre, artiste, progression et commandes : un seul bloc à la hauteur exacte de la pochette */
+.col-c{align-self:flex-start;height:440px;justify-content:space-between}
+.col-c .c-haut{min-height:0;overflow:hidden}
+.col-c .c-haut .titre{margin-top:0!important}
+.col-c .c-bas{flex:none}
+.col-c .c-bas .prog{margin-top:0!important}
+.col-c .c-bas .ctl{margin-top:24px!important;margin-bottom:0!important}
 .acts{margin-top:auto;display:flex;flex-direction:column}
 .acts .rang{display:flex}
 .act{flex:1;display:flex;align-items:center;justify-content:center;height:58px;border-radius:29px;background:rgba(127,127,127,.16);font-size:17px;font-weight:700;cursor:pointer;white-space:nowrap;-webkit-transition:border-radius .18s;transition:border-radius .18s}
@@ -703,9 +710,9 @@ function dessinerScene(){
     html = '<div class="ambiance' + (url ? (FONDS[url] ? ' pret' : '') : ' sans') + '" id="ambiance"' + (url && FONDS[url] ? ' style="background-image:url(' + FONDS[url].flou + ')"' : '') + '></div>' +
       '<div class="col-g"><div class="pochette' + (A.etat === 'playing' ? ' joue' : '') + (url ? '' : ' nue') + '">' + img + '</div>' + vp + '<div class="bas-g">' + encs + dodo + '</div></div>' +
       '<div class="col-c">' + (enDemo() ? '<div class="src">Exemple</div>' : '') +
-      '<div class="titre h">' + echapper(A.titre) + '</div>' + (A.artiste ? '<div class="artiste">' + echapper(A.artiste) + '</div>' : '') +
+      '<div class="c-haut"><div class="titre h">' + echapper(A.titre) + '</div>' + (A.artiste ? '<div class="artiste">' + echapper(A.artiste) + '</div>' : '') + '</div><div class="c-bas">' +
       (A.duree ? '<div class="prog"><div class="barre' + (A.etat === 'playing' ? '' : ' arret') + '"><i id="barre" style="width:' + pc.toFixed(1) + '%"><b></b></i></div><div class="temps"><span id="pos">' + mmss(p) + '</span><span>' + mmss(A.duree) + '</span></div></div>' : '') +
-      '<div class="ctl"><div class="bt" data-a="precedent">' + ic('precedent') + '</div><div class="bt pp" data-a="lecture">' + ic(A.etat === 'playing' ? 'pause' : 'lecture') + '</div><div class="bt" data-a="suivant">' + ic('suivant') + '</div></div></div>' +
+      '<div class="ctl"><div class="bt" data-a="precedent">' + ic('precedent') + '</div><div class="bt pp" data-a="lecture">' + ic(A.etat === 'playing' ? 'pause' : 'lecture') + '</div><div class="bt" data-a="suivant">' + ic('suivant') + '</div></div></div></div>' +
       '<div class="col-d"><div class="file" id="file"></div>' + acts + '</div>';
   } else {
     // Rien en cours : lanceur plein écran (reprendre, radios, playlists) ; dès qu'un choix démarre, retour à l'affichage normal

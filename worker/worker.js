@@ -33,7 +33,7 @@ const FLUX_TR = 'https://data.filbleu.fr/ws-tr/gtfs-rt/opendata/trip-updates';
 const FLUX_ALERTES = 'https://data.filbleu.fr/ws-tr/gtfs-rt/opendata/service-alerts';
 const FLUX_INCIDENTS = 'https://www.filbleu.fr/rss-incident.xml';   // l'info trafic du site filbleu.fr (travaux, déviations…)
 const CACHE_SECONDES = 30;   // les écrans redemandent toutes les 30 s
-const VERSION = '73';   // à changer à chaque mise à jour du code : vide les caches
+const VERSION = '74';   // à changer à chaque mise à jour du code : vide les caches
 
 // Horaires prévus, format compact : "jours" = n° de grille pour chaque jour depuis "debut",
 // chaque ligne "g=" = minutes depuis minuit, écrites en écarts successifs.
@@ -1865,7 +1865,7 @@ async function fileSpotify(env, compteVoulu) {
     if (!j || !j.currently_playing) continue;
     const titre = x => ({ titre: String(x.name || '').slice(0, 80), artiste: (x.artists || x.show && [x.show] || []).map(a => a.name).join(', ').slice(0, 60),
       image: imageAuMoins((x.album && x.album.images) || x.images, 60) });
-    res = { compte: c, courant: j.currently_playing.name || '', file: (j.queue || []).slice(0, 3).map(titre) };
+    res = { compte: c, courant: j.currently_playing.name || '', file: (j.queue || []).slice(0, 7).map(titre) };
     break;
   }
   E(env).FILE_MEMO = { t: Date.now(), c: compteVoulu || '', r: res };
