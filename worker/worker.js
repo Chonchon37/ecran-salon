@@ -33,7 +33,7 @@ const FLUX_TR = 'https://data.filbleu.fr/ws-tr/gtfs-rt/opendata/trip-updates';
 const FLUX_ALERTES = 'https://data.filbleu.fr/ws-tr/gtfs-rt/opendata/service-alerts';
 const FLUX_INCIDENTS = 'https://www.filbleu.fr/rss-incident.xml';   // l'info trafic du site filbleu.fr (travaux, déviations…)
 const CACHE_SECONDES = 30;   // les écrans redemandent toutes les 30 s
-const VERSION = '75';   // à changer à chaque mise à jour du code : vide les caches
+const VERSION = '76';   // à changer à chaque mise à jour du code : vide les caches
 
 // Horaires prévus, format compact : "jours" = n° de grille pour chaque jour depuis "debut",
 // chaque ligne "g=" = minutes depuis minuit, écrites en écarts successifs.
@@ -1505,17 +1505,83 @@ async function lienConnexion(envBase, cadre) {
   const t = nouvelleCle(16);
   await envBase.REGLAGES.put('lien:' + t, cadre, { expirationTtl: 900 });
   const base = 'https://ecran-salon.nico-michon37.workers.dev/m/' + t + '/';
-  return { sonos: envBase.SONOS_ID ? base + 'sonos' : null, spotify: envBase.SPOTIFY_ID ? base + 'spotify' : null, expire: Date.now() + 900000 };
+  return { sonos: envBase.SONOS_ID ? base + 'sonos' : null, spotify: envBase.SPOTIFY_ID ? base + 'spotify' : null, agenda: base + 'agenda', expire: Date.now() + 900000 };
 }
-async function suivreLien(envBase, url) {
-  const m = /^\/m\/([A-Z0-9]{16})\/(sonos|spotify)$/.exec(url.pathname);
+async function suivreLien(envBase, url, request) {
+  const m = /^\/m\/([A-Z0-9]{16})\/(sonos|spotify|agenda)$/.exec(url.pathname);
   const page = (titre, texte) => new Response('<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width"><body style="font-family:system-ui;padding:40px;background:#16100D;color:#F6EDE4"><h1>' + titre + '</h1><p>' + texte + '</p></body>', { status: 400, headers: { 'Content-Type': 'text/html; charset=utf-8' } });
   if (!m) return page('Lien invalide', 'Scanne de nouveau le code affiché sur le cadre.');
   const cadre = await envBase.REGLAGES.get('lien:' + m[1]);
   if (!cadre) return page('Lien expiré', 'Le code n\'est valable que 15 minutes : scanne celui qui est affiché maintenant sur le cadre.');
   const env = await envCadre(envBase, cadre);
   if (!env) return page('Cadre introuvable', 'Ce cadre a été supprimé.');
+  if (m[2] === 'agenda') return await pageAgendaTelephone(envBase, env, cadre, m[1], request);
   return m[2] === 'sonos' ? connexionSonos(env) : connexionSpotify(env, new URL('https://x/?compte=moi'));
+}
+
+/* ---------- Ajouter un agenda Google depuis le téléphone (QR code de l'onglet Agenda) ---------- */
+function pageTelephone(titre, corps, statut) {
+  return new Response('<!doctype html><html lang="fr"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>' + titre + '</title>' +
+    '<style>body{font-family:system-ui,sans-serif;margin:0;padding:28px 22px 40px;background:#16100D;color:#F6EDE4;line-height:1.45}h1{font-size:26px;margin:0 0 10px}' +
+    'p,li{font-size:16px;color:#D8CABB}ol{padding-left:20px}b{color:#F6EDE4}label{display:block;font-weight:700;margin:18px 0 6px}' +
+    'input,select{width:100%;box-sizing:border-box;font-size:16px;padding:13px 14px;border-radius:14px;border:1px solid #4A3B31;background:#231A15;color:#F6EDE4}' +
+    'button,.bouton{display:block;width:100%;margin-top:24px;padding:15px;border:0;border-radius:28px;background:#E9A15B;color:#1E140E;font-size:17px;font-weight:800;text-align:center;text-decoration:none}' +
+    '.carte{background:#231A15;border-radius:20px;padding:16px 18px;margin-top:16px}.err{background:#5A1F17;color:#FFD9D0;border-radius:14px;padding:12px 14px;margin-top:16px}</style>' +
+    '<body>' + corps + '</body></html>', { status: statut || 200, headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' } });
+}
+async function pageAgendaTelephone(envBase, env, cadre, jeton, request) {
+  const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+  const R = await lireReglages(env), P = R.reglages.agenda.personnes;
+  const principal = cadre === 'principal';
+  const liste = principal ? ((await configPrincipal(envBase)).agendas || []) : (((await lireCadres(envBase)).find(x => x.id === cadre) || {}).config || {}).agendas || [];
+  let erreur = '', nom = '', qui = 'nous', adresse = '';
+  if (request && request.method === 'POST') {
+    const f = await request.formData().catch(() => null);
+    nom = String(f && f.get('nom') || '').trim().slice(0, 30);
+    qui = ['moi', 'flo', 'nous'].indexOf(String(f && f.get('qui'))) >= 0 ? String(f.get('qui')) : 'nous';
+    adresse = String(f && f.get('adresse') || '').trim().replace(/^webcal:\/\//i, 'https://');
+    if (!/^https:\/\/[^\s]+$/.test(adresse)) erreur = 'Colle l\'adresse complète, qui commence par https:// (ou webcal://).';
+    else if (liste.length >= 6) erreur = 'Ce cadre a déjà 6 agendas : c\'est le maximum.';
+    else if (liste.some(a => a.url === adresse)) erreur = 'Cet agenda est déjà sur le cadre.';
+    else {
+      let texte = '';
+      try { const r = await fetch(adresse, { redirect: 'follow' }); texte = r.ok ? (await r.text()).slice(0, 200000) : ''; if (!r.ok) erreur = 'Google a répondu ' + r.status + ' : vérifie que c\'est bien l\'adresse « secrète » au format iCal.'; }
+      catch (e) { erreur = 'Adresse injoignable : vérifie le lien copié.'; }
+      if (!erreur && texte.indexOf('BEGIN:VCALENDAR') < 0) erreur = 'Ce lien n\'est pas un agenda au format iCal (il doit finir par .ics).';
+      if (!erreur) {
+        if (!nom) nom = ((/X-WR-CALNAME:(.*)/.exec(texte) || [])[1] || 'Agenda').trim().slice(0, 30);
+        let cle;
+        if (principal) {
+          const cp = await configPrincipal(envBase); cp.agendas = (cp.agendas || []).concat([{ nom, url: adresse }]);
+          await envBase.REGLAGES.put('config-principal', JSON.stringify(cp)); cle = 'GOOGLE_ICS' + (50 + cp.agendas.length);
+        } else {
+          const L = (await lireCadres(envBase)).slice(), c = L.find(x => x.id === cadre);
+          c.config = c.config || {}; c.config.agendas = (c.config.agendas || []).concat([{ nom, url: adresse }]);
+          await ecrireCadres(envBase, L); cle = 'GOOGLE_ICS' + c.config.agendas.length;
+        }
+        // couleur de l'agenda : la personne choisie
+        const reg = JSON.parse(JSON.stringify(R.reglages)); reg.agenda.agendas[cle] = qui;
+        await ecrireReglages(env, reg);
+        delete ETATS[cadre];
+        try { await caches.default.delete(new Request('https://cache.ecran-salon.local/v' + VERSION + '/agenda-' + cadre)); } catch (e) {}
+        return pageTelephone('Agenda ajouté', '<h1>C\'est fait ✓</h1><p><b>' + esc(nom) + '</b> est ajouté au cadre. Il apparaît dans l\'onglet Agenda d\'ici quelques secondes.</p>' +
+          (liste.length + 1 < 6 ? '<a class="bouton" href="./agenda">Ajouter un autre agenda</a>' : ''));
+      }
+    }
+  }
+  const opt = (v, t) => '<option value="' + v + '"' + (qui === v ? ' selected' : '') + '>' + esc(t) + '</option>';
+  return pageTelephone('Ajouter un agenda', '<h1>Ajouter un agenda Google</h1>' +
+    '<div class="carte"><p style="margin:0 0 6px"><b>Où trouver l\'adresse ?</b></p><ol style="margin:0">' +
+    '<li>Ouvre <a style="color:#E9A15B" href="https://calendar.google.com/calendar/u/0/r/settings" target="_blank" rel="noopener">calendar.google.com</a> dans le navigateur (sur téléphone : menu ⋮ → « Version pour ordinateur »).</li>' +
+    '<li>À gauche, choisis l\'agenda, puis descends jusqu\'à <b>« Adresse secrète au format iCal »</b>.</li>' +
+    '<li>Copie-la, reviens ici et colle-la ci-dessous.</li></ol></div>' +
+    (erreur ? '<div class="err">' + esc(erreur) + '</div>' : '') +
+    '<form method="post"><label for="adresse">Adresse secrète au format iCal</label>' +
+    '<input id="adresse" name="adresse" type="url" inputmode="url" autocomplete="off" spellcheck="false" placeholder="https://calendar.google.com/calendar/ical/…/basic.ics" value="' + esc(adresse) + '" required>' +
+    '<label for="nom">Nom affiché (facultatif)</label><input id="nom" name="nom" maxlength="30" placeholder="ex. Agenda de Claire" value="' + esc(nom) + '">' +
+    '<label for="qui">À qui est cet agenda ?</label><select id="qui" name="qui">' + opt('moi', P.moi) + opt('flo', P.flo) + opt('nous', 'Commun') + '</select>' +
+    '<button type="submit">Ajouter au cadre</button></form>' +
+    '<p style="font-size:14px;margin-top:20px">L\'adresse reste privée : elle est gardée sur le serveur du cadre et n\'est jamais affichée. Ce lien est valable 15 minutes.</p>', erreur ? 400 : 200);
 }
 
 /* ---------- Applications Sonos et Spotify : clés saisies dans Cloudflare OU dans la page admin ----------
@@ -2184,7 +2250,7 @@ export default {
     try {
       if (chemin === '/spotify/retour') return await retourSpotify(env, url);
       if (chemin === '/sonos/retour') return await retourSonos(env, url);
-      if (chemin.indexOf('/m/') === 0) return await suivreLien(envBase, url);
+      if (chemin.indexOf('/m/') === 0) return await suivreLien(envBase, url, request);
       if (chemin === '/transports') {
         // sans code : le cadre principal ; avec le code d'un cadre : ses propres arrêts
         const c = url.searchParams.get('cle'), qui = c ? await identifier(envBase, c, url.searchParams.get('cadre')) : null;
@@ -2274,6 +2340,9 @@ export default {
       if (chemin === '/trajet' && !MOD.travail) return repondre({ trouve: false, erreur: 'Module travail désactivé' }, 200, entetes);
 
       if (chemin === '/trajet') return repondre(await construireTrajet(url.searchParams.get('lieu') || '', url.searchParams.get('adresse') || '', url.searchParams.get('arrivee') || '', env).catch(e => ({ trouve: false, erreur: String(e.message || e) })), 200, entetes);
+      if (chemin === '/agenda/lien') return repondre(await lienConnexion(envBase, env.CADRE), 200, entetes);
+      // pas encore d'agenda : l'écran affiche un QR code pour en ajouter un depuis le téléphone
+      if (chemin === '/agenda' && !Object.keys(env).some(k => /^GOOGLE_ICS\d*$/.test(k) && env[k])) return repondre({ erreur: 'Aucun agenda', absent: true, evenements: [], anniversaires: [], travail: [], agendas: [] }, 200, entetes);
       if (chemin === '/agenda') return await avecCache('agenda-' + env.CADRE, 600, () => construireAgenda(env), entetes, ctx);
       if (chemin === '/maison') return repondre(await construireMaison(env), 200, entetes);
       if (chemin === '/spotify/connexion') return estAdmin ? await connexionSpotify(env, url) : repondre({ erreur: 'Clé admin requise' }, 403, entetes);
