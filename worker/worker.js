@@ -33,7 +33,7 @@ const FLUX_TR = 'https://data.filbleu.fr/ws-tr/gtfs-rt/opendata/trip-updates';
 const FLUX_ALERTES = 'https://data.filbleu.fr/ws-tr/gtfs-rt/opendata/service-alerts';
 const FLUX_INCIDENTS = 'https://www.filbleu.fr/rss-incident.xml';   // l'info trafic du site filbleu.fr (travaux, déviations…)
 const CACHE_SECONDES = 30;   // les écrans redemandent toutes les 30 s
-const VERSION = '81';   // à changer à chaque mise à jour du code : vide les caches
+const VERSION = '82';   // à changer à chaque mise à jour du code : vide les caches
 
 // Horaires prévus, format compact : "jours" = n° de grille pour chaque jour depuis "debut",
 // chaque ligne "g=" = minutes depuis minuit, écrites en écarts successifs.
@@ -1392,7 +1392,19 @@ async function construireSonos(env) {
   }
   const L = E(env).SONOS_LISTES;
   const comptes = L.playlists.length ? [{ id: 'sonos', nom: 'Sonos', playlists: L.playlists.map(x => ({ nom: x.nom, image: '' })) }] : [];
-  const res = { maj: Date.now(), source: 'sonos', lecteurs, favoris: L.favoris.map(x => x.nom), spotify: false, spotifyConfigure: false, comptes, playlists: comptes.length ? comptes[0].playlists : [] };
+  // Spotify connecté au cadre : ses playlists aussi, jouées sur les enceintes Sonos (Spotify Connect)
+  let alerteSpotify = '';
+  if (env.CADRE_INFO && env.CADRE_INFO.spotify && env.SPOTIFY_ID) {
+    const R = await lireReglages(env), P = R.reglages.agenda.personnes;
+    for (const k of COMPTES_SPOTIFY) {
+      if (!(await jetonSpotify(env, k).catch(() => null))) continue;
+      const pl = await playlistsSpotify(env, k).catch(() => null);
+      const nom = P[k] && !/^(moi|ma moitié)$/i.test(P[k]) ? 'Spotify · ' + P[k] : 'Spotify';
+      if (pl) comptes.unshift({ id: k, nom, playlists: pl.map(x => ({ nom: x.nom, image: x.image })) });
+      else alerteSpotify = 'Spotify ne donne pas les playlists de ce compte : vérifie qu\'il est ajouté dans l\'appli Spotify (developer.spotify.com → User Management).';
+    }
+  }
+  const res = { maj: Date.now(), source: 'sonos', alerteSpotify, lecteurs, favoris: L.favoris.map(x => x.nom), spotify: false, spotifyConfigure: false, comptes, playlists: comptes.length ? comptes[0].playlists : [] };
   E(env).MUSIQUE_MEMO = { t: Date.now(), res };
   return res;
 }
@@ -1420,6 +1432,7 @@ async function actionSonos(env, c) {
   if (!/^sonos:[\w:.-]+$/.test(id)) return { ok: false, erreur: 'Enceinte inconnue' };
   E(env).MUSIQUE_MEMO = null;
   const ok = p => p.then(() => ({ ok: true }), e => ({ ok: false, erreur: String(e.message || e) }));
+  if (c.action === 'playlist' && COMPTES_SPOTIFY.indexOf(c.compte) >= 0) return await spotifySurSonos(env, id, c);
   const L0 = E(env).SONOS_LISTES || { favoris: [], playlists: [] };
   if (c.action === 'lancer' && !L0.favoris[parseInt(c.favori, 10)]) return { ok: false, erreur: 'Favori inconnu' };
   if (c.action === 'playlist' && !L0.playlists[parseInt(c.index, 10)]) return { ok: false, erreur: 'Liste inconnue' };
@@ -1452,6 +1465,32 @@ async function actionSonos(env, c) {
     return ok(sonos(env, g + '/playlists', { method: 'POST', body: { playlistId: p.id, playOnCompletion: true, action: 'REPLACE', playModes: { shuffle: c.aleatoire !== false } } }));
   }
   return { ok: false, erreur: 'Action inconnue' };
+}
+// Playlist Spotify sur une pièce Sonos (ou « Partout ») : on regroupe côté Sonos, puis Spotify joue sur l'enceinte qui mène le groupe
+async function spotifySurSonos(env, id, c) {
+  const compte = c.compte, Lp = await playlistsSpotify(env, compte).catch(() => null), pl = Lp && Lp[parseInt(c.index, 10)];
+  if (!pl) return { ok: false, erreur: 'Playlist inconnue' };
+  let gid;
+  try { gid = await groupeSonos(env, id, true); } catch (e) { return { ok: false, erreur: String(e.message || e) }; }
+  const { groupes, joueurs } = await etatGroupesSonos(env);
+  const gr = groupes.find(x => x.id === gid) || {}, chef = joueurs.find(p => p.id === gr.coordinatorId) || joueurs.find(p => (gr.playerIds || []).indexOf(p.id) >= 0);
+  if (!chef) return { ok: false, erreur: 'Enceinte introuvable' };
+  const simple = s => String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]/g, '');
+  let dev = null;
+  for (let essai = 0; essai < 2 && !dev; essai++) {
+    const rd = await spotify(env, compte, '/me/player/devices');
+    if (rd && rd.status === 403) return { ok: false, erreur: 'Spotify refuse ce compte (à ajouter dans User Management)' };
+    const d = rd && rd.ok ? await rd.json() : { devices: [] };
+    dev = (d.devices || []).find(x => simple(x.name) === simple(chef.name)) || (d.devices || []).find(x => simple(x.name).indexOf(simple(chef.name)) >= 0);
+    if (!dev && essai === 0) await attendre(1500);
+  }
+  if (!dev) return { ok: false, erreur: 'Spotify ne voit pas l\'enceinte « ' + chef.name + ' » : ouvre une fois Spotify sur ton téléphone et choisis cette enceinte' };
+  const corps = await corpsPlaylist(env, compte, pl, c.aleatoire !== false);
+  const r = await spotify(env, compte, '/me/player/play?device_id=' + encodeURIComponent(dev.id), { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(corps) });
+  const ok = !!r && (r.ok || r.status === 204);
+  if (ok) await melangeSpotify(env, compte, dev.id, c.aleatoire !== false).catch(() => null);
+  E(env).MUSIQUE_MEMO = null;
+  return ok ? { ok: true } : { ok: false, erreur: 'Spotify a refusé (' + (r ? r.status : '?') + ')' };
 }
 async function connexionSonos(env) {
   if (!env.SONOS_ID) return new Response('SONOS_ID manquant dans les réglages du Worker', { status: 503 });
