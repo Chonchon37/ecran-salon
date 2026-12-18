@@ -33,7 +33,7 @@ const FLUX_TR = 'https://data.filbleu.fr/ws-tr/gtfs-rt/opendata/trip-updates';
 const FLUX_ALERTES = 'https://data.filbleu.fr/ws-tr/gtfs-rt/opendata/service-alerts';
 const FLUX_INCIDENTS = 'https://www.filbleu.fr/rss-incident.xml';   // l'info trafic du site filbleu.fr (travaux, déviations…)
 const CACHE_SECONDES = 30;   // les écrans redemandent toutes les 30 s
-const VERSION = '76';   // à changer à chaque mise à jour du code : vide les caches
+const VERSION = '77';   // à changer à chaque mise à jour du code : vide les caches
 
 // Horaires prévus, format compact : "jours" = n° de grille pour chaque jour depuis "debut",
 // chaque ligne "g=" = minutes depuis minuit, écrites en écarts successifs.
@@ -2348,7 +2348,17 @@ export default {
       if (chemin === '/spotify/connexion') return estAdmin ? await connexionSpotify(env, url) : repondre({ erreur: 'Clé admin requise' }, 403, entetes);
       if (chemin === '/sonos/connexion') return estAdmin ? await connexionSonos(env) : repondre({ erreur: 'Clé admin requise' }, 403, entetes);
       if (chemin === '/sonos/deconnexion' && request.method === 'POST') return repondre(estAdmin ? await deconnexionSonos(env) : { erreur: 'Clé admin requise' }, estAdmin ? 200 : 403, entetes);
-      if (chemin === '/musique') { const src = sourceMusique(env); return repondre(await avecDerniere(env, await (src === 'sonos' ? construireSonos(env) : src === 'spotify' ? construireSpotify(env) : construireMusique(env))), 200, entetes); }
+      if (chemin === '/musique') {
+        const src = sourceMusique(env);
+        if (src === 'sonos') {
+          // compte Sonos connecté mais sans enceintes : on le dit, et on repropose les QR codes (autre compte, ou Spotify)
+          const s = await construireSonos(env).catch(e => ({ erreurSonos: String(e && e.message || e) }));
+          if (s.erreurSonos) return repondre({ erreur: s.erreurSonos, absent: true, alerte: /Aucun système/.test(s.erreurSonos) ? 'Le compte Sonos connecté n\'a aucune enceinte. Scanne le code Sonos et connecte-toi avec le compte qui gère les enceintes de la maison.' : 'Sonos ne répond pas : ' + s.erreurSonos,
+            connecter: { sonos: !!env.SONOS_ID, spotify: !!env.SPOTIFY_ID }, lecteurs: [], favoris: [], comptes: [] }, 200, entetes);
+          return repondre(await avecDerniere(env, s), 200, entetes);
+        }
+        return repondre(await avecDerniere(env, await (src === 'spotify' ? construireSpotify(env) : construireMusique(env))), 200, entetes);
+      }
       if (chemin === '/musique/file') return repondre(await fileSpotify(env, url.searchParams.get('compte') || ''), 200, entetes);
       if (chemin === '/musique/pochette') return await pochetteMusique(env, url.searchParams.get('id') || '');
       if (chemin === '/musique/action' && request.method === 'POST') {

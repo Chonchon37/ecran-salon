@@ -196,6 +196,7 @@ html.nuit .bt{background:rgba(255,236,214,.09)}
 .connecter{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center}
 .connecter .titre{font-size:46px}
 .connecter .texte-vide{max-width:760px;margin:12px auto 0}
+.alerte-cx{max-width:760px;margin:14px auto 0;padding:12px 20px;border-radius:20px;background:var(--warn-soft,rgba(200,90,40,.18));color:var(--warn,#E9A15B);font-size:19px;font-weight:700;line-height:1.35}
 .qrs{display:flex;justify-content:center;margin-top:30px}
 .qr{background:var(--card2);border-radius:28px 22px 30px 24px;padding:22px 26px 20px;margin:0 16px;display:flex;flex-direction:column;align-items:center;width:300px;box-sizing:border-box}
 .qr .code{background:#fff;padding:12px;border-radius:16px;line-height:0}
@@ -689,7 +690,7 @@ function dessinerScene(){
   if (!M) { dernierHero = ''; $('hero').innerHTML = '<div class="vide"><div class="titre h">Chargement…</div></div>'; return; }
   var sansEnceinte = !M.lecteurs.length;
   $('ens').style.visibility = $('ouvrir').style.visibility = sansEnceinte ? 'hidden' : '';
-  if (M.absent && M.connecter) { dessinerConnexion(M.connecter); return; }
+  if (M.absent && M.connecter) { dessinerConnexion(M.connecter, M.alerte); return; }
   if (sansEnceinte) {
     dernierHero = '';
     $('hero').innerHTML = '<div class="vide"><div class="titre h">Aucune enceinte</div><p>' + (M.source === 'spotify' ? 'Aucun appareil Spotify allumé. Ouvre Spotify sur ton téléphone ou allume une enceinte compatible : elle apparaîtra ici.'
@@ -892,7 +893,7 @@ function charger(){
   var xhr = new XMLHttpRequest();
   xhr.open('GET', CONFIG.WORKER + '/musique?cle=' + encodeURIComponent(CLE) + '&t=' + Date.now(), true);
   xhr.timeout = 10000;
-  xhr.onload = function(){ var j = null; try { j = JSON.parse(xhr.responseText); } catch (err) {} if (xhr.status === 200 && j && j.lecteurs) { var avant = donnees && donnees.absent; garderVolumes(j); donnees = j; if (avant && !j.absent) liens = null; dessiner(); signalerMaison(); } };
+  xhr.onload = function(){ var j = null; try { j = JSON.parse(xhr.responseText); } catch (err) {} if (j && !j.lecteurs && j.erreur && !donnees) { donnees = { absent: true, connecter: {}, alerte: 'Musique indisponible : ' + j.erreur, lecteurs: [], favoris: [], comptes: [] }; dessiner(); return; } if (xhr.status === 200 && j && j.lecteurs) { var avant = donnees && donnees.absent; garderVolumes(j); donnees = j; if (avant && !j.absent) liens = null; dessiner(); signalerMaison(); } };
   xhr.send();
 }
 // Prévient l'écran quand de la musique joue (Maison ou une autre enceinte) : il garde alors l'onglet Musique affiché
@@ -908,21 +909,22 @@ function signalerMaison(){
 /* ---------- Pas encore de musique : deux QR codes (Sonos, Spotify) à scanner avec un téléphone ---------- */
 var liens = null, liensDemandes = 0;
 function qrSvg(texte){ var q = qrcode(0, 'M'); q.addData(texte); q.make(); return q.createSvgTag({ cellSize: 6, margin: 0, scalable: true }); }
-function dessinerConnexion(C){
+function dessinerConnexion(C, alerte){
   // un lien court valable 15 min : on en redemande un toutes les 10 min
   if ((!liens || Date.now() - liensDemandes > 600000) && Date.now() - liensDemandes > 5000) {
     liensDemandes = Date.now();
     var x = new XMLHttpRequest();
     x.open('GET', CONFIG.WORKER + '/musique/lien?cle=' + encodeURIComponent(CLE), true);
-    x.onload = function(){ try { liens = JSON.parse(x.responseText); } catch (e) {} if (donnees && donnees.absent) dessinerConnexion(donnees.connecter); };
+    x.onload = function(){ try { liens = JSON.parse(x.responseText); } catch (e) {} if (donnees && donnees.absent) dessinerConnexion(donnees.connecter, donnees.alerte); };
     x.send();
   }
   var cartes = '';
   if (C.sonos) cartes += '<div class="qr"><div class="code">' + (liens && liens.sonos ? qrSvg(liens.sonos) : '') + '</div><b>Sonos</b><span>Pour des enceintes Sonos : scanne et connecte-toi à ton compte Sonos.</span></div>';
   if (C.spotify) cartes += '<div class="qr"><div class="code">' + (liens && liens.spotify ? qrSvg(liens.spotify) : '') + '</div><b>Spotify</b><span>Pour Spotify sur tes enceintes, box ou téléphone : scanne et connecte-toi à Spotify.</span></div>';
-  var cle = JSON.stringify([C, liens]); if (cle === dernierConnexion && $('hero').firstChild && $('hero').firstChild.className === 'connecter') return;
+  var cle = JSON.stringify([C, liens, alerte]); if (cle === dernierConnexion && $('hero').firstChild && $('hero').firstChild.className === 'connecter') return;
   dernierConnexion = cle; dernierHero = '';
   $('hero').innerHTML = '<div class="connecter"><div class="titre h">Connecter la musique</div>' +
+    (alerte ? '<div class="alerte-cx">' + echapper(alerte) + '</div>' : '') +
     '<div class="texte-vide">' + (cartes ? 'Scanne un des codes avec l\'appareil photo de ton téléphone. Une fois connecté, la musique apparaît ici toute seule.' : 'La musique n\'est pas encore disponible : l\'administrateur doit d\'abord activer Sonos ou Spotify.') + '</div>' +
     (cartes ? '<div class="qrs">' + cartes + '</div>' : '') + '</div>';
 }

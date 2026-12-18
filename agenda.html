@@ -344,7 +344,10 @@ function afficher(evts){
   }
 
   var leg = '';
-  for (var cle in CONFIG.PERSONNES) leg += '<span><i style="background:' + CONFIG.PERSONNES[cle].couleur + '"></i>' + CONFIG.PERSONNES[cle].nom + '</span>';
+  // légende : seulement les personnes qui ont vraiment un agenda sur ce cadre (pas de « Moi » / « Ma moitié » par défaut)
+  var utiles = null;
+  if (AGENDAS_CADRE) { utiles = {}; for (var u = 0; u < AGENDAS_CADRE.length; u++) utiles[CONFIG.AGENDAS[AGENDAS_CADRE[u]] || 'moi'] = true; if (AGENDAS_CADRE.length > 1) utiles.nous = true; }
+  for (var cle in CONFIG.PERSONNES) if (!utiles || utiles[cle]) leg += '<span><i style="background:' + CONFIG.PERSONNES[cle].couleur + '"></i>' + CONFIG.PERSONNES[cle].nom + '</span>';
   $('legend').innerHTML = leg;
   $('demo').style.display = enDemo() ? '' : 'none';
 }
@@ -383,7 +386,7 @@ function dessinerConnexion(){
 }
 // tant qu'il n'y a pas d'agenda : on revérifie souvent pour l'afficher dès qu'il est ajouté
 setInterval(function(){ if (SANS_AGENDA) charger(); }, 20000);
-var dernieres = null;
+var dernieres = null, AGENDAS_CADRE = null;
 function charger(){
   if (enDemo()) { afficher(donneesDemo()); return; }
   var xhr = new XMLHttpRequest();
@@ -393,6 +396,7 @@ function charger(){
     var j = null; try { j = JSON.parse(xhr.responseText); } catch (e) {}
     if (xhr.status === 200 && j && j.absent) { SANS_AGENDA = true; dernieres = null; dessinerConnexion(); return; }
     if (SANS_AGENDA && j && !j.absent) { SANS_AGENDA = false; $('week').removeAttribute('data-h'); }
+    if (xhr.status === 200 && j && j.agendas) { AGENDAS_CADRE = []; for (var ac = 0; ac < j.agendas.length; ac++) AGENDAS_CADRE.push(j.agendas[ac].cle); }
     if (xhr.status === 200 && j) { dernieres = j.evenements.filter(function(e){ return String(e.titre).indexOf('💼') < 0; }); afficher(convertir(dernieres)); }
     else if (!dernieres) $('week').innerHTML = '<div class="vide">Agenda indisponible : ' + echapper(j && j.erreur ? j.erreur : 'erreur ' + xhr.status) + '</div>';
   };
