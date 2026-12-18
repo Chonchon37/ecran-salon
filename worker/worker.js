@@ -33,7 +33,7 @@ const FLUX_TR = 'https://data.filbleu.fr/ws-tr/gtfs-rt/opendata/trip-updates';
 const FLUX_ALERTES = 'https://data.filbleu.fr/ws-tr/gtfs-rt/opendata/service-alerts';
 const FLUX_INCIDENTS = 'https://www.filbleu.fr/rss-incident.xml';   // l'info trafic du site filbleu.fr (travaux, déviations…)
 const CACHE_SECONDES = 30;   // les écrans redemandent toutes les 30 s
-const VERSION = '87';   // à changer à chaque mise à jour du code : vide les caches
+const VERSION = '88';   // à changer à chaque mise à jour du code : vide les caches
 
 // Horaires prévus, format compact : "jours" = n° de grille pour chaque jour depuis "debut",
 // chaque ligne "g=" = minutes depuis minuit, écrites en écarts successifs.
@@ -1309,15 +1309,17 @@ async function pochetteSpotify(env, cle) {
   POCHETTES_CHERCHEES[cle] = url;
   return url;
 }
-async function pochetteMusique(env, id) {
+async function pochetteMusique(env, id, v) {
   let chemin = E(env).IMAGES_MUSIQUE[id];
+  // pochette d'un autre morceau en mémoire dans cette instance : on relit l'état avant de répondre
+  if (/^(sonos|spotify):/.test(id) && v && (E(env).IMAGES_V || {})[id] !== v) chemin = null;
   if (/^(sonos|spotify):/.test(id)) {   // pochette Sonos ou Spotify : adresse publique du service de musique
     // adresse gardée en mémoire par une autre instance du serveur : on relit l'état des enceintes
     if (!chemin) { E(env).MUSIQUE_MEMO = null; await (/^sonos:/.test(id) ? construireSonos(env) : construireSpotify(env)).catch(() => null); chemin = E(env).IMAGES_MUSIQUE[id]; }
     if (chemin && /^cherche:/.test(chemin)) chemin = await pochetteSpotify(env, chemin.slice(8));
     if (!chemin) return new Response('', { status: 404, headers: { 'Access-Control-Allow-Origin': '*' } });
-    const r = await fetch(chemin);
-    return new Response(r.body, { status: r.status, headers: { 'Content-Type': r.headers.get('Content-Type') || 'image/jpeg', 'Cache-Control': 'public, max-age=86400', 'Access-Control-Allow-Origin': '*' } });
+    const r = await fetch(chemin), sur = !v || (E(env).IMAGES_V || {})[id] === v;
+    return new Response(r.body, { status: r.status, headers: { 'Content-Type': r.headers.get('Content-Type') || 'image/jpeg', 'Cache-Control': sur ? 'public, max-age=86400' : 'no-store', 'Access-Control-Allow-Origin': '*' } });
   }
   if (!chemin) { const e = await fetch(haUrl(env, '/api/states/' + id), { headers: { Authorization: 'Bearer ' + env.HA_TOKEN } }).then(r => r.ok ? r.json() : null).catch(() => null); chemin = e && e.attributes && e.attributes.entity_picture; }
   if (!chemin) return new Response('', { status: 404 });
@@ -1389,7 +1391,7 @@ async function construireSonos(env) {
     if (img && /^https?:\/\/(10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.|127\.|localhost)/.test(img)) img = null;
     // pas de pochette fournie par Sonos : on la cherchera sur Spotify (titre + artiste)
     if (!img && tr.name && env.SPOTIFY_ID) img = 'cherche:' + ((tr.artist && tr.artist.name) || '') + '|' + tr.name;
-    if (img && (/^https?:\/\//.test(img) || /^cherche:/.test(img))) { E(env).IMAGES_MUSIQUE[id] = img; image = String(tr.name || '').length + '-' + (tr.name || ''); }
+    if (img && (/^https?:\/\//.test(img) || /^cherche:/.test(img))) { image = 'p2-' + String(tr.name || '').length + '-' + (tr.name || ''); E(env).IMAGES_MUSIQUE[id] = img; (E(env).IMAGES_V || (E(env).IMAGES_V = {}))[id] = image; }
     const ni = (meta.nextItem && meta.nextItem.track) || null;
     const suivant = ni && ni.name ? { titre: String(ni.name).slice(0, 80), artiste: String((ni.artist && ni.artist.name) || '').slice(0, 60), image: ni.imageUrl && /^https:/.test(ni.imageUrl) ? ni.imageUrl : null } : null;
     return { id, nom, sonos: true, suivant, etat: inf ? (ETATS_SONOS[lec.playbackState || inf.x.playbackState] || 'idle') : 'idle', titre: tr.name || (meta.streamInfo || ''), artiste: (tr.artist && tr.artist.name) || '',
@@ -1577,7 +1579,7 @@ async function construireSpotify(env) {
     const id = 'spotify:' + x.id, actifIci = p && p.device && p.device.id === x.id, it = actifIci && p.item || {};
     let image = null;
     const img = it.album && it.album.images && it.album.images.length ? it.album.images[0].url : null;
-    if (img) { E(env).IMAGES_MUSIQUE[id] = img; image = String(it.name || '').length + '-' + (it.name || ''); }
+    if (img) { image = 'p2-' + String(it.name || '').length + '-' + (it.name || ''); E(env).IMAGES_MUSIQUE[id] = img; (E(env).IMAGES_V || (E(env).IMAGES_V = {}))[id] = image; }
     return { id, nom: x.name, etat: actifIci ? (p.is_playing ? 'playing' : 'paused') : 'idle', titre: it.name || '', artiste: (it.artists || []).map(a => a.name).join(', '),
       app: 'Spotify', volume: typeof x.volume_percent === 'number' ? x.volume_percent : null, image, duree: it.duration_ms ? it.duration_ms / 1000 : 0,
       position: actifIci && p.progress_ms ? p.progress_ms / 1000 : 0, majPos: Date.now() };
@@ -2506,7 +2508,7 @@ export default {
         }
         return repondre(F, 200, entetes);
       }
-      if (chemin === '/musique/pochette') return await pochetteMusique(env, url.searchParams.get('id') || '');
+      if (chemin === '/musique/pochette') return await pochetteMusique(env, url.searchParams.get('id') || '', url.searchParams.get('v') || '');
       if (chemin === '/musique/action' && request.method === 'POST') {
         let corps = {};
         try { corps = JSON.parse(await request.text()); } catch (e) {}
