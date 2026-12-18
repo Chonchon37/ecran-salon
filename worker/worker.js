@@ -33,7 +33,7 @@ const FLUX_TR = 'https://data.filbleu.fr/ws-tr/gtfs-rt/opendata/trip-updates';
 const FLUX_ALERTES = 'https://data.filbleu.fr/ws-tr/gtfs-rt/opendata/service-alerts';
 const FLUX_INCIDENTS = 'https://www.filbleu.fr/rss-incident.xml';   // l'info trafic du site filbleu.fr (travaux, déviations…)
 const CACHE_SECONDES = 30;   // les écrans redemandent toutes les 30 s
-const VERSION = '78';   // à changer à chaque mise à jour du code : vide les caches
+const VERSION = '79';   // à changer à chaque mise à jour du code : vide les caches
 
 // Horaires prévus, format compact : "jours" = n° de grille pour chaque jour depuis "debut",
 // chaque ligne "g=" = minutes depuis minuit, écrites en écarts successifs.
@@ -1467,6 +1467,13 @@ async function construireSpotify(env) {
     if (pl) comptes.push({ id: k, nom: R.reglages.agenda.personnes[k] || k, playlists: pl.map(x => ({ nom: x.nom, image: x.image })) });
   }
   const res = { maj: Date.now(), source: 'spotify', lecteurs, favoris: [], spotify: true, spotifyConfigure: true, comptes, playlists: comptes.length ? comptes[0].playlists : [] };
+  // Spotify refuse ce compte (ex. appli en « mode développement » : le compte doit être ajouté dans le tableau de bord Spotify)
+  if (rd && !rd.ok) {
+    let msg = ''; try { const e = await rd.clone().json(); msg = e && e.error && e.error.message || ''; } catch (e) {}
+    res.spotifyStatut = rd.status; res.spotifyMessage = String(msg).slice(0, 200);
+    if (rd.status === 403) res.alerte = 'Spotify refuse ce compte : il faut l\'ajouter dans l\'appli Spotify du cadre (developer.spotify.com → User Management), puis relancer la connexion.';
+    else if (rd.status !== 429) res.alerte = 'Spotify ne répond pas (' + rd.status + ').';
+  }
   E(env).MUSIQUE_MEMO = { t: Date.now(), res };
   return res;
 }
