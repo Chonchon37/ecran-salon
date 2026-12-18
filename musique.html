@@ -691,6 +691,8 @@ function dessinerScene(){
   var sansEnceinte = !M.lecteurs.length;
   $('ens').style.visibility = $('ouvrir').style.visibility = sansEnceinte ? 'hidden' : '';
   if (M.absent && M.connecter) { dessinerConnexion(M.connecter, M.alerte); return; }
+  // connecté, mais le service refuse le compte (ex. Spotify) et rien à montrer : on explique, avec le code pour reconnecter
+  if (M.alerte && !M.lecteurs.length && !(M.comptes && M.comptes.length)) { dessinerConnexion(M.connecter || { spotify: !!M.spotify }, M.alerte); return; }
   if (sansEnceinte) {
     dernierHero = '';
     $('hero').innerHTML = '<div class="vide"><div class="titre h">Aucune enceinte</div><p>' + (M.source === 'spotify' ? 'Aucun appareil Spotify allumé. Ouvre Spotify sur ton téléphone ou allume une enceinte compatible : elle apparaîtra ici.'
