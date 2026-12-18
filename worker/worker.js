@@ -33,7 +33,7 @@ const FLUX_TR = 'https://data.filbleu.fr/ws-tr/gtfs-rt/opendata/trip-updates';
 const FLUX_ALERTES = 'https://data.filbleu.fr/ws-tr/gtfs-rt/opendata/service-alerts';
 const FLUX_INCIDENTS = 'https://www.filbleu.fr/rss-incident.xml';   // l'info trafic du site filbleu.fr (travaux, déviations…)
 const CACHE_SECONDES = 30;   // les écrans redemandent toutes les 30 s
-const VERSION = '88';   // à changer à chaque mise à jour du code : vide les caches
+const VERSION = '89';   // à changer à chaque mise à jour du code : vide les caches
 
 // Horaires prévus, format compact : "jours" = n° de grille pour chaque jour depuis "debut",
 // chaque ligne "g=" = minutes depuis minuit, écrites en écarts successifs.
@@ -2527,6 +2527,12 @@ export default {
             }
           }
           // Spotify refuse ou ne voit rien : on passe les titres par Home Assistant sur l'enceinte qui joue
+          // enceinte Sonos (Spotify n'a pas le droit de la piloter) : on passe les titres par Sonos
+          if (!ok && /^sonos:/.test(cible)) {
+            ok = true;
+            for (let i = 0; i < n && ok; i++) { const r = await actionSonos(env, { action: 'suivant', id: cible }); ok = !!(r && r.ok); if (i < n - 1 && ok) await attendre(600); }
+            if (ok) erreur = ''; else if (!erreur) erreur = 'L\'enceinte n\'a pas changé de titre';
+          }
           if (!ok && /^media_player\./.test(cible)) {
             ok = true;
             for (let i = 0; i < n && ok; i++) { const r = await actionMusique(env, { action: 'suivant', id: cible }); ok = !!(r && r.ok); if (i < n - 1 && ok) await attendre(700); }
