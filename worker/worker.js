@@ -33,7 +33,7 @@ const FLUX_TR = 'https://data.filbleu.fr/ws-tr/gtfs-rt/opendata/trip-updates';
 const FLUX_ALERTES = 'https://data.filbleu.fr/ws-tr/gtfs-rt/opendata/service-alerts';
 const FLUX_INCIDENTS = 'https://www.filbleu.fr/rss-incident.xml';   // l'info trafic du site filbleu.fr (travaux, déviations…)
 const CACHE_SECONDES = 30;   // les écrans redemandent toutes les 30 s
-const VERSION = '77';   // à changer à chaque mise à jour du code : vide les caches
+const VERSION = '78';   // à changer à chaque mise à jour du code : vide les caches
 
 // Horaires prévus, format compact : "jours" = n° de grille pour chaque jour depuis "debut",
 // chaque ligne "g=" = minutes depuis minuit, écrites en écarts successifs.
@@ -2353,6 +2353,11 @@ export default {
         if (src === 'sonos') {
           // compte Sonos connecté mais sans enceintes : on le dit, et on repropose les QR codes (autre compte, ou Spotify)
           const s = await construireSonos(env).catch(e => ({ erreurSonos: String(e && e.message || e) }));
+          // Sonos sans enceinte mais Spotify connecté : on bascule sur Spotify
+          if (s.erreurSonos && env.CADRE_INFO && env.CADRE_INFO.spotify && env.SPOTIFY_ID) {
+            const sp = await construireSpotify(env).catch(() => null);
+            if (sp && sp.lecteurs) return repondre(await avecDerniere(env, sp), 200, entetes);
+          }
           if (s.erreurSonos) return repondre({ erreur: s.erreurSonos, absent: true, alerte: /Aucun système/.test(s.erreurSonos) ? 'Le compte Sonos connecté n\'a aucune enceinte. Scanne le code Sonos et connecte-toi avec le compte qui gère les enceintes de la maison.' : 'Sonos ne répond pas : ' + s.erreurSonos,
             connecter: { sonos: !!env.SONOS_ID, spotify: !!env.SPOTIFY_ID }, lecteurs: [], favoris: [], comptes: [] }, 200, entetes);
           return repondre(await avecDerniere(env, s), 200, entetes);
