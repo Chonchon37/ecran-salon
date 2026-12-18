@@ -33,7 +33,7 @@ const FLUX_TR = 'https://data.filbleu.fr/ws-tr/gtfs-rt/opendata/trip-updates';
 const FLUX_ALERTES = 'https://data.filbleu.fr/ws-tr/gtfs-rt/opendata/service-alerts';
 const FLUX_INCIDENTS = 'https://www.filbleu.fr/rss-incident.xml';   // l'info trafic du site filbleu.fr (travaux, déviations…)
 const CACHE_SECONDES = 30;   // les écrans redemandent toutes les 30 s
-const VERSION = '79';   // à changer à chaque mise à jour du code : vide les caches
+const VERSION = '80';   // à changer à chaque mise à jour du code : vide les caches
 
 // Horaires prévus, format compact : "jours" = n° de grille pour chaque jour depuis "debut",
 // chaque ligne "g=" = minutes depuis minuit, écrites en écarts successifs.
@@ -1756,7 +1756,7 @@ async function connexionSpotify(env, url) {
   const compte = COMPTES_SPOTIFY.indexOf(url.searchParams.get('compte')) >= 0 ? url.searchParams.get('compte') : 'moi';
   const etat = (env.CADRE || 'principal') + '.' + compte + '.' + crypto.randomUUID();
   await env.REGLAGES.put('spotify-etat', etat, { expirationTtl: 900 });
-  const q = new URLSearchParams({ client_id: env.SPOTIFY_ID, response_type: 'code', redirect_uri: SPOTIFY_RETOUR, scope: SPOTIFY_DROITS, state: etat });
+  const q = new URLSearchParams({ client_id: env.SPOTIFY_ID, response_type: 'code', redirect_uri: SPOTIFY_RETOUR, scope: SPOTIFY_DROITS, state: etat, show_dialog: 'true' });   // toujours demander : permet de choisir un autre compte
   return Response.redirect('https://accounts.spotify.com/authorize?' + q.toString(), 302);
 }
 async function retourSpotify(envBase, url) {
