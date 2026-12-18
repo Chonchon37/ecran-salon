@@ -33,7 +33,7 @@ const FLUX_TR = 'https://data.filbleu.fr/ws-tr/gtfs-rt/opendata/trip-updates';
 const FLUX_ALERTES = 'https://data.filbleu.fr/ws-tr/gtfs-rt/opendata/service-alerts';
 const FLUX_INCIDENTS = 'https://www.filbleu.fr/rss-incident.xml';   // l'info trafic du site filbleu.fr (travaux, déviations…)
 const CACHE_SECONDES = 30;   // les écrans redemandent toutes les 30 s
-const VERSION = '80';   // à changer à chaque mise à jour du code : vide les caches
+const VERSION = '81';   // à changer à chaque mise à jour du code : vide les caches
 
 // Horaires prévus, format compact : "jours" = n° de grille pour chaque jour depuis "debut",
 // chaque ligne "g=" = minutes depuis minuit, écrites en écarts successifs.
@@ -1343,25 +1343,48 @@ async function foyerSonos(env) {
   if (!h) throw new Error('Aucun système Sonos sur ce compte');
   return (E(env).SONOS_FOYER = h.id);
 }
+// Sonos : une enceinte par pièce + « Partout » (toutes les pièces regroupées)
+// identifiants : sonos:p:<joueur> pour une pièce, sonos:tous pour toutes ; les anciens sonos:<groupe> restent acceptés
+async function etatGroupesSonos(env) {
+  const hh = await foyerSonos(env), g = await sonos(env, '/households/' + hh + '/groups');
+  return { hh, groupes: g.groups || [], joueurs: g.players || [] };
+}
 async function construireSonos(env) {
   if (E(env).MUSIQUE_MEMO && Date.now() - E(env).MUSIQUE_MEMO.t < 4000) return E(env).MUSIQUE_MEMO.res;
-  const R = await lireReglages(env), hh = await foyerSonos(env);
-  const g = await sonos(env, '/households/' + hh + '/groups');
-  const lecteurs = await Promise.all((g.groups || []).map(async x => {
+  const { hh, groupes, joueurs } = await etatGroupesSonos(env);
+  const infos = {};
+  await Promise.all(groupes.map(async x => {
     const [meta, vol, lec] = await Promise.all([
       sonos(env, '/groups/' + x.id + '/playbackMetadata').catch(() => ({})),
       sonos(env, '/groups/' + x.id + '/groupVolume').catch(() => ({})),
       sonos(env, '/groups/' + x.id + '/playback').catch(() => ({}))]);
-    const it = meta.currentItem || {}, tr = it.track || {}, id = 'sonos:' + x.id;
+    infos[x.id] = { x, meta, vol, lec };
+  }));
+  const fiche = (id, nom, inf, volume) => {
+    const meta = inf ? inf.meta : {}, lec = inf ? inf.lec : {}, it = meta.currentItem || {}, tr = it.track || {};
     let image = null;
     const img = tr.imageUrl || (meta.container && meta.container.imageUrl);
     if (img && /^https:/.test(img)) { E(env).IMAGES_MUSIQUE[id] = img; image = String(tr.name || '').length + '-' + (tr.name || ''); }
-    return { id, nom: x.name, etat: ETATS_SONOS[lec.playbackState || x.playbackState] || 'idle', titre: tr.name || (meta.streamInfo || ''), artiste: (tr.artist && tr.artist.name) || '',
+    return { id, nom, sonos: true, etat: inf ? (ETATS_SONOS[lec.playbackState || inf.x.playbackState] || 'idle') : 'idle', titre: tr.name || (meta.streamInfo || ''), artiste: (tr.artist && tr.artist.name) || '',
       app: (meta.container && meta.container.service && meta.container.service.name) || (tr.service && tr.service.name) || 'Sonos',
-      volume: typeof vol.volume === 'number' ? vol.volume : null, image, duree: tr.durationMillis ? tr.durationMillis / 1000 : 0,
-      position: lec.positionMillis ? lec.positionMillis / 1000 : 0, majPos: Date.now() };
-  }));
-  lecteurs.sort((a, b) => a.nom.localeCompare(b.nom, 'fr'));
+      volume: typeof volume === 'number' ? volume : null, image, duree: tr.durationMillis ? tr.durationMillis / 1000 : 0,
+      position: lec && lec.positionMillis ? lec.positionMillis / 1000 : 0, majPos: Date.now() };
+  };
+  const groupeDe = p => groupes.find(x => (x.playerIds || []).indexOf(p) >= 0);
+  const seuls = [];
+  for (const p of joueurs) {
+    const gr = groupeDe(p.id), inf = gr && infos[gr.id], seul = gr && (gr.playerIds || []).length === 1;
+    // pièce regroupée avec d'autres : on montre ce qui joue, et son volume à elle
+    let v = inf && inf.vol.volume;
+    if (gr && !seul) v = await sonos(env, '/players/' + p.id + '/playerVolume').then(r => r.volume).catch(() => v);
+    seuls.push(fiche('sonos:p:' + p.id, p.name, inf, v));
+  }
+  seuls.sort((a, b) => a.nom.localeCompare(b.nom, 'fr'));
+  const lecteurs = seuls.slice();
+  if (joueurs.length > 1) {
+    const tout = groupes.find(x => (x.playerIds || []).length === joueurs.length);
+    lecteurs.unshift(Object.assign(fiche('sonos:tous', 'Partout', tout && infos[tout.id], tout && infos[tout.id].vol.volume), { partout: true }));
+  }
   // Favoris et listes de lecture Sonos (relus toutes les 10 min)
   if (!E(env).SONOS_LISTES || Date.now() - E(env).SONOS_LISTES.t > 600000) {
     const [f, p] = await Promise.all([sonos(env, '/households/' + hh + '/favorites').catch(() => ({})), sonos(env, '/households/' + hh + '/playlists').catch(() => ({}))]);
@@ -1373,17 +1396,50 @@ async function construireSonos(env) {
   E(env).MUSIQUE_MEMO = { t: Date.now(), res };
   return res;
 }
+// Groupe Sonos à piloter pour un identifiant ; « lancer » : la pièce choisie joue seule, « Partout » regroupe toutes les pièces
+async function groupeSonos(env, id, lancer) {
+  if (!/^sonos:(p:|tous$)/.test(id)) return id.slice(6);   // ancien identifiant de groupe
+  const { hh, groupes, joueurs } = await etatGroupesSonos(env);
+  const tous = joueurs.map(p => p.id);
+  if (id === 'sonos:tous') {
+    const deja = groupes.find(x => (x.playerIds || []).length === tous.length);
+    if (deja) return deja.id;
+    // on part du groupe qui joue (la musique continue partout), sinon du premier
+    const base = groupes.find(x => /PLAYING/.test(x.playbackState || '')) || groupes[0];
+    const r = await sonos(env, '/groups/' + base.id + '/groups/setGroupMembers', { method: 'POST', body: { playerIds: tous } });
+    return (r.group && r.group.id) || base.id;
+  }
+  const p = id.slice(8), gr = groupes.find(x => (x.playerIds || []).indexOf(p) >= 0);
+  if (!gr) throw new Error('Enceinte introuvable');
+  if (!lancer || (gr.playerIds || []).length === 1) return gr.id;
+  const r = await sonos(env, '/households/' + hh + '/groups/createGroup', { method: 'POST', body: { playerIds: [p] } });
+  return (r.group && r.group.id) || gr.id;
+}
 async function actionSonos(env, c) {
   const id = String(c.id || '');
   if (!/^sonos:[\w:.-]+$/.test(id)) return { ok: false, erreur: 'Enceinte inconnue' };
-  const g = '/groups/' + id.slice(6);
   E(env).MUSIQUE_MEMO = null;
   const ok = p => p.then(() => ({ ok: true }), e => ({ ok: false, erreur: String(e.message || e) }));
+  const L0 = E(env).SONOS_LISTES || { favoris: [], playlists: [] };
+  if (c.action === 'lancer' && !L0.favoris[parseInt(c.favori, 10)]) return { ok: false, erreur: 'Favori inconnu' };
+  if (c.action === 'playlist' && !L0.playlists[parseInt(c.index, 10)]) return { ok: false, erreur: 'Liste inconnue' };
+  let g;
+  try { g = '/groups/' + await groupeSonos(env, id, c.action === 'lancer' || c.action === 'playlist'); }
+  catch (e) { return { ok: false, erreur: String(e.message || e) }; }
   if (c.action === 'lecture') return ok(sonos(env, g + '/playback/togglePlayPause', { method: 'POST' }));
   if (c.action === 'suivant') return ok(sonos(env, g + '/playback/skipToNextTrack', { method: 'POST' }));
   if (c.action === 'precedent') return ok(sonos(env, g + '/playback/skipToPreviousTrack', { method: 'POST' }));
   if (c.action === 'stop') return ok(sonos(env, g + '/playback/pause', { method: 'POST' }));
-  if (c.action === 'volume') return ok(sonos(env, g + '/groupVolume', { method: 'POST', body: { volume: Math.min(100, Math.max(0, Math.round(Number(c.valeur) || 0))) } }));
+  if (c.action === 'volume') {
+    const v = Math.min(100, Math.max(0, Math.round(Number(c.valeur) || 0)));
+    // une pièce dans un groupe : son volume à elle seulement
+    if (/^sonos:p:/.test(id)) {
+      const { groupes } = await etatGroupesSonos(env).catch(() => ({ groupes: [] }));
+      const gr = groupes.find(x => (x.playerIds || []).indexOf(id.slice(8)) >= 0);
+      if (gr && (gr.playerIds || []).length > 1) return ok(sonos(env, '/players/' + id.slice(8) + '/playerVolume', { method: 'POST', body: { volume: v } }));
+    }
+    return ok(sonos(env, g + '/groupVolume', { method: 'POST', body: { volume: v } }));
+  }
   const L = E(env).SONOS_LISTES || { favoris: [], playlists: [] };
   if (c.action === 'lancer') {
     const f = L.favoris[parseInt(c.favori, 10)];

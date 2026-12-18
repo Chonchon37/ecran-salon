@@ -657,7 +657,8 @@ function preferee(){ var M = D(); return (M && M.preferee) || PRINCIPALE; }
 function ordonner(M){
   if (!M || M.ordonne) return;
   var PF = preferee();
-  M.lecteurs.sort(function(a, b){ return (a.id === PF ? 0 : 1) - (b.id === PF ? 0 : 1) || (a.nom < b.nom ? -1 : a.nom > b.nom ? 1 : 0); });
+  // préférée, puis « Partout » (toutes les pièces), puis par nom
+  M.lecteurs.sort(function(a, b){ return (a.id === PF ? 0 : 1) - (b.id === PF ? 0 : 1) || (a.partout ? 0 : 1) - (b.partout ? 0 : 1) || (a.nom < b.nom ? -1 : a.nom > b.nom ? 1 : 0); });
   M.ordonne = true;
 }
 // La barre de son Sonos qui diffuse le son de la télé : ce n'est pas de la musique
