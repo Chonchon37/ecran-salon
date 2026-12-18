@@ -33,7 +33,7 @@ const FLUX_TR = 'https://data.filbleu.fr/ws-tr/gtfs-rt/opendata/trip-updates';
 const FLUX_ALERTES = 'https://data.filbleu.fr/ws-tr/gtfs-rt/opendata/service-alerts';
 const FLUX_INCIDENTS = 'https://www.filbleu.fr/rss-incident.xml';   // l'info trafic du site filbleu.fr (travaux, déviations…)
 const CACHE_SECONDES = 30;   // les écrans redemandent toutes les 30 s
-const VERSION = '82';   // à changer à chaque mise à jour du code : vide les caches
+const VERSION = '83';   // à changer à chaque mise à jour du code : vide les caches
 
 // Horaires prévus, format compact : "jours" = n° de grille pour chaque jour depuis "debut",
 // chaque ligne "g=" = minutes depuis minuit, écrites en écarts successifs.
@@ -1294,6 +1294,8 @@ async function construireMusique(env) {
 async function pochetteMusique(env, id) {
   let chemin = E(env).IMAGES_MUSIQUE[id];
   if (/^(sonos|spotify):/.test(id)) {   // pochette Sonos ou Spotify : adresse publique du service de musique
+    // adresse gardée en mémoire par une autre instance du serveur : on relit l'état des enceintes
+    if (!chemin) { E(env).MUSIQUE_MEMO = null; await (/^sonos:/.test(id) ? construireSonos(env) : construireSpotify(env)).catch(() => null); chemin = E(env).IMAGES_MUSIQUE[id]; }
     if (!chemin) return new Response('', { status: 404 });
     const r = await fetch(chemin);
     return new Response(r.body, { status: r.status, headers: { 'Content-Type': r.headers.get('Content-Type') || 'image/jpeg', 'Cache-Control': 'public, max-age=86400', 'Access-Control-Allow-Origin': '*' } });
@@ -1364,7 +1366,7 @@ async function construireSonos(env) {
     const meta = inf ? inf.meta : {}, lec = inf ? inf.lec : {}, it = meta.currentItem || {}, tr = it.track || {};
     let image = null;
     const img = tr.imageUrl || (meta.container && meta.container.imageUrl);
-    if (img && /^https:/.test(img)) { E(env).IMAGES_MUSIQUE[id] = img; image = String(tr.name || '').length + '-' + (tr.name || ''); }
+    if (img && /^https?:\/\//.test(img)) { E(env).IMAGES_MUSIQUE[id] = img; image = String(tr.name || '').length + '-' + (tr.name || ''); }
     return { id, nom, sonos: true, etat: inf ? (ETATS_SONOS[lec.playbackState || inf.x.playbackState] || 'idle') : 'idle', titre: tr.name || (meta.streamInfo || ''), artiste: (tr.artist && tr.artist.name) || '',
       app: (meta.container && meta.container.service && meta.container.service.name) || (tr.service && tr.service.name) || 'Sonos',
       volume: typeof volume === 'number' ? volume : null, image, duree: tr.durationMillis ? tr.durationMillis / 1000 : 0,
