@@ -33,7 +33,7 @@ const FLUX_TR = 'https://data.filbleu.fr/ws-tr/gtfs-rt/opendata/trip-updates';
 const FLUX_ALERTES = 'https://data.filbleu.fr/ws-tr/gtfs-rt/opendata/service-alerts';
 const FLUX_INCIDENTS = 'https://www.filbleu.fr/rss-incident.xml';   // l'info trafic du site filbleu.fr (travaux, déviations…)
 const CACHE_SECONDES = 30;   // les écrans redemandent toutes les 30 s
-const VERSION = '83';   // à changer à chaque mise à jour du code : vide les caches
+const VERSION = '84';   // à changer à chaque mise à jour du code : vide les caches
 
 // Horaires prévus, format compact : "jours" = n° de grille pour chaque jour depuis "debut",
 // chaque ligne "g=" = minutes depuis minuit, écrites en écarts successifs.
@@ -1291,12 +1291,29 @@ async function construireMusique(env) {
   E(env).MUSIQUE_MEMO = { t: Date.now(), res };
   return res;
 }
+// Pochette d'un titre cherchée sur Spotify (« artiste|titre »), gardée en mémoire
+const POCHETTES_CHERCHEES = {};
+async function pochetteSpotify(env, cle) {
+  if (POCHETTES_CHERCHEES[cle] !== undefined) return POCHETTES_CHERCHEES[cle];
+  const [artiste, titre] = cle.split('|');
+  let url = null;
+  for (const k of COMPTES_SPOTIFY) {
+    if (!(await jetonSpotify(env, k).catch(() => null))) continue;
+    const q = 'track:' + titre.replace(/"/g, '') + (artiste ? ' artist:' + artiste.replace(/"/g, '') : '');
+    const r = await spotify(env, k, '/search?type=track&limit=1&q=' + encodeURIComponent(q)).catch(() => null);
+    if (r && r.ok) { const j = await r.json(); const t = j.tracks && j.tracks.items && j.tracks.items[0]; url = t && t.album && t.album.images && t.album.images.length ? t.album.images[0].url : null; }
+    break;
+  }
+  POCHETTES_CHERCHEES[cle] = url;
+  return url;
+}
 async function pochetteMusique(env, id) {
   let chemin = E(env).IMAGES_MUSIQUE[id];
   if (/^(sonos|spotify):/.test(id)) {   // pochette Sonos ou Spotify : adresse publique du service de musique
     // adresse gardée en mémoire par une autre instance du serveur : on relit l'état des enceintes
     if (!chemin) { E(env).MUSIQUE_MEMO = null; await (/^sonos:/.test(id) ? construireSonos(env) : construireSpotify(env)).catch(() => null); chemin = E(env).IMAGES_MUSIQUE[id]; }
-    if (!chemin) return new Response('', { status: 404 });
+    if (chemin && /^cherche:/.test(chemin)) chemin = await pochetteSpotify(env, chemin.slice(8));
+    if (!chemin) return new Response('', { status: 404, headers: { 'Access-Control-Allow-Origin': '*' } });
     const r = await fetch(chemin);
     return new Response(r.body, { status: r.status, headers: { 'Content-Type': r.headers.get('Content-Type') || 'image/jpeg', 'Cache-Control': 'public, max-age=86400', 'Access-Control-Allow-Origin': '*' } });
   }
@@ -1365,8 +1382,12 @@ async function construireSonos(env) {
   const fiche = (id, nom, inf, volume) => {
     const meta = inf ? inf.meta : {}, lec = inf ? inf.lec : {}, it = meta.currentItem || {}, tr = it.track || {};
     let image = null;
-    const img = tr.imageUrl || (meta.container && meta.container.imageUrl);
-    if (img && /^https?:\/\//.test(img)) { E(env).IMAGES_MUSIQUE[id] = img; image = String(tr.name || '').length + '-' + (tr.name || ''); }
+    let img = tr.imageUrl || (meta.container && meta.container.imageUrl) || (tr.images && tr.images[0] && tr.images[0].url);
+    // adresse locale (enceinte sur le réseau de la maison) : injoignable d'ici
+    if (img && /^https?:\/\/(10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.|127\.|localhost)/.test(img)) img = null;
+    // pas de pochette fournie par Sonos : on la cherchera sur Spotify (titre + artiste)
+    if (!img && tr.name && env.SPOTIFY_ID) img = 'cherche:' + ((tr.artist && tr.artist.name) || '') + '|' + tr.name;
+    if (img && (/^https?:\/\//.test(img) || /^cherche:/.test(img))) { E(env).IMAGES_MUSIQUE[id] = img; image = String(tr.name || '').length + '-' + (tr.name || ''); }
     return { id, nom, sonos: true, etat: inf ? (ETATS_SONOS[lec.playbackState || inf.x.playbackState] || 'idle') : 'idle', titre: tr.name || (meta.streamInfo || ''), artiste: (tr.artist && tr.artist.name) || '',
       app: (meta.container && meta.container.service && meta.container.service.name) || (tr.service && tr.service.name) || 'Sonos',
       volume: typeof volume === 'number' ? volume : null, image, duree: tr.durationMillis ? tr.durationMillis / 1000 : 0,
