@@ -33,7 +33,7 @@ const FLUX_TR = 'https://data.filbleu.fr/ws-tr/gtfs-rt/opendata/trip-updates';
 const FLUX_ALERTES = 'https://data.filbleu.fr/ws-tr/gtfs-rt/opendata/service-alerts';
 const FLUX_INCIDENTS = 'https://www.filbleu.fr/rss-incident.xml';   // l'info trafic du site filbleu.fr (travaux, déviations…)
 const CACHE_SECONDES = 30;   // les écrans redemandent toutes les 30 s
-const VERSION = '84';   // à changer à chaque mise à jour du code : vide les caches
+const VERSION = '85';   // à changer à chaque mise à jour du code : vide les caches
 
 // Horaires prévus, format compact : "jours" = n° de grille pour chaque jour depuis "debut",
 // chaque ligne "g=" = minutes depuis minuit, écrites en écarts successifs.
@@ -414,7 +414,7 @@ function lireEvenements(ics, debutFenetreYmd) {
       const p = bloc.indexOf('\nDTSTART');
       if (p >= 0) {
         const deux = bloc.indexOf(':', p), date = bloc.slice(deux + 1, deux + 9);
-        if (date < debutFenetreYmd && bloc.indexOf('🎂') < 0) {
+        if (date < debutFenetreYmd && bloc.indexOf('🎂') < 0 && !/\nSUMMARY[^:]*:\s*anniv/i.test(bloc)) {
           // garder quand même les longs événements sur plusieurs jours
           const q = bloc.indexOf('\nDTEND');
           if (q < 0) continue;
@@ -591,14 +591,15 @@ async function construireAgenda(env) {
   const agenda = [], anniversaires = [], travail = [];
   for (const e of evts) {
     const titre = e.titre || '(sans titre)';
-    const estAnniv = titre.indexOf('🎂') === 0;
+    // anniversaire : titre qui commence par 🎂, ou par « Anniversaire » / « Anniv » (ex. « Anniversaire Camille »)
+    const estAnniv = titre.indexOf('🎂') === 0 || /^anniv(ersaire)?\b\.?/i.test(titre);
     if (e.statut === 'CANCELLED') continue;
     const fenetreFin = estAnniv ? finAnniv : finAgenda;
     let liste = occurrences(e, aujourdhui, fenetreFin);
     if (!e.recurrence && e.uid && remplacees[e.uid]) liste = liste.filter(t => !remplacees[e.uid].has(t));
     for (const t of liste) {
       if (estAnniv) {
-        let nom = titre.replace(/^🎂\s*/, '');
+        let nom = titre.replace(/^🎂\s*/, '').replace(/^anniv(ersaire)?\.?\s*(de\s+|d['’]\s*|:\s*|-\s*)?/i, '');
         const an = /\b(19\d\d|20\d\d)\b/.exec(nom);
         nom = nom.replace(/\(?\b(19\d\d|20\d\d)\b\)?/, '').replace(/\s{2,}/g, ' ').trim();
         anniversaires.push({ nom: nom, date: t, annee: an ? +an[1] : 0 });
