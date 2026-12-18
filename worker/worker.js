@@ -33,7 +33,7 @@ const FLUX_TR = 'https://data.filbleu.fr/ws-tr/gtfs-rt/opendata/trip-updates';
 const FLUX_ALERTES = 'https://data.filbleu.fr/ws-tr/gtfs-rt/opendata/service-alerts';
 const FLUX_INCIDENTS = 'https://www.filbleu.fr/rss-incident.xml';   // l'info trafic du site filbleu.fr (travaux, déviations…)
 const CACHE_SECONDES = 30;   // les écrans redemandent toutes les 30 s
-const VERSION = '85';   // à changer à chaque mise à jour du code : vide les caches
+const VERSION = '86';   // à changer à chaque mise à jour du code : vide les caches
 
 // Horaires prévus, format compact : "jours" = n° de grille pour chaque jour depuis "debut",
 // chaque ligne "g=" = minutes depuis minuit, écrites en écarts successifs.
@@ -2466,16 +2466,6 @@ export default {
       if (chemin === '/trajet' && !MOD.travail) return repondre({ trouve: false, erreur: 'Module travail désactivé' }, 200, entetes);
 
       if (chemin === '/trajet') return repondre(await construireTrajet(url.searchParams.get('lieu') || '', url.searchParams.get('adresse') || '', url.searchParams.get('arrivee') || '', env).catch(e => ({ trouve: false, erreur: String(e.message || e) })), 200, entetes);
-      // (diagnostic, super-admin) : blocs bruts des agendas qui contiennent un mot
-      if (chemin === '/agenda/cherche' && estSuper) {
-        const mot = String(url.searchParams.get('q') || '').toLowerCase(), res = [];
-        for (const k of Object.keys(env).filter(k => /^GOOGLE_ICS\d*$/.test(k) && env[k])) {
-          const t = await fetch(env[k]).then(r => r.text()).catch(() => '');
-          for (const b of t.split('BEGIN:VEVENT').slice(1)) if (mot && b.toLowerCase().indexOf(mot) >= 0) res.push(k + '\n' + b.split('\n').filter(l => /^(SUMMARY|DTSTART|DTEND|RRULE|EXDATE|STATUS|RECURRENCE-ID)/.test(l)).join('\n'));
-          res.push(k + ' : ' + (t.match(/BEGIN:VEVENT/g) || []).length + ' événements');
-        }
-        return repondre({ res }, 200, entetes);
-      }
       if (chemin === '/agenda/lien') return repondre(await lienConnexion(envBase, env.CADRE), 200, entetes);
       // pas encore d'agenda : l'écran affiche un QR code pour en ajouter un depuis le téléphone
       if (chemin === '/agenda' && !Object.keys(env).some(k => /^GOOGLE_ICS\d*$/.test(k) && env[k])) return repondre({ erreur: 'Aucun agenda', absent: true, evenements: [], anniversaires: [], travail: [], agendas: [] }, 200, entetes);
