@@ -33,7 +33,7 @@ const FLUX_TR = 'https://data.filbleu.fr/ws-tr/gtfs-rt/opendata/trip-updates';
 const FLUX_ALERTES = 'https://data.filbleu.fr/ws-tr/gtfs-rt/opendata/service-alerts';
 const FLUX_INCIDENTS = 'https://www.filbleu.fr/rss-incident.xml';   // l'info trafic du site filbleu.fr (travaux, déviations…)
 const CACHE_SECONDES = 30;   // les écrans redemandent toutes les 30 s
-const VERSION = '86';   // à changer à chaque mise à jour du code : vide les caches
+const VERSION = '87';   // à changer à chaque mise à jour du code : vide les caches
 
 // Horaires prévus, format compact : "jours" = n° de grille pour chaque jour depuis "debut",
 // chaque ligne "g=" = minutes depuis minuit, écrites en écarts successifs.
@@ -592,7 +592,8 @@ async function construireAgenda(env) {
   for (const e of evts) {
     const titre = e.titre || '(sans titre)';
     // anniversaire : titre qui commence par 🎂, ou par « Anniversaire » / « Anniv » (ex. « Anniversaire Camille »)
-    const estAnniv = titre.indexOf('🎂') === 0 || /^anniv(ersaire)?\b\.?/i.test(titre);
+    // (seulement les événements « toute la journée » : un anniversaire à une heure précise est une fête où l'on est invité → agenda)
+    const estAnniv = !!(e.debut && e.debut.jour) && (titre.indexOf('🎂') === 0 || /^anniv(ersaire)?\b\.?/i.test(titre));
     if (e.statut === 'CANCELLED') continue;
     const fenetreFin = estAnniv ? finAnniv : finAgenda;
     let liste = occurrences(e, aujourdhui, fenetreFin);
@@ -1389,7 +1390,9 @@ async function construireSonos(env) {
     // pas de pochette fournie par Sonos : on la cherchera sur Spotify (titre + artiste)
     if (!img && tr.name && env.SPOTIFY_ID) img = 'cherche:' + ((tr.artist && tr.artist.name) || '') + '|' + tr.name;
     if (img && (/^https?:\/\//.test(img) || /^cherche:/.test(img))) { E(env).IMAGES_MUSIQUE[id] = img; image = String(tr.name || '').length + '-' + (tr.name || ''); }
-    return { id, nom, sonos: true, etat: inf ? (ETATS_SONOS[lec.playbackState || inf.x.playbackState] || 'idle') : 'idle', titre: tr.name || (meta.streamInfo || ''), artiste: (tr.artist && tr.artist.name) || '',
+    const ni = (meta.nextItem && meta.nextItem.track) || null;
+    const suivant = ni && ni.name ? { titre: String(ni.name).slice(0, 80), artiste: String((ni.artist && ni.artist.name) || '').slice(0, 60), image: ni.imageUrl && /^https:/.test(ni.imageUrl) ? ni.imageUrl : null } : null;
+    return { id, nom, sonos: true, suivant, etat: inf ? (ETATS_SONOS[lec.playbackState || inf.x.playbackState] || 'idle') : 'idle', titre: tr.name || (meta.streamInfo || ''), artiste: (tr.artist && tr.artist.name) || '',
       app: (meta.container && meta.container.service && meta.container.service.name) || (tr.service && tr.service.name) || 'Sonos',
       volume: typeof volume === 'number' ? volume : null, image, duree: tr.durationMillis ? tr.durationMillis / 1000 : 0,
       position: lec && lec.positionMillis ? lec.positionMillis / 1000 : 0, majPos: Date.now() };
@@ -2490,7 +2493,19 @@ export default {
         }
         return repondre(await avecDerniere(env, await (src === 'spotify' ? construireSpotify(env) : construireMusique(env))), 200, entetes);
       }
-      if (chemin === '/musique/file') return repondre(await fileSpotify(env, url.searchParams.get('compte') || ''), 200, entetes);
+      if (chemin === '/musique/file') {
+        const F = await fileSpotify(env, url.searchParams.get('compte') || '');
+        // Sonos qui ne passe pas par Spotify Connect : Spotify ne voit pas la file, Sonos donne au moins le titre suivant
+        if (!F.file.length && sourceMusique(env) === 'sonos') {
+          const S = await construireSonos(env).catch(() => null), L = S && S.lecteurs.find(l => l.etat === 'playing' && l.suivant && !l.partout) || S && S.lecteurs.find(l => l.etat === 'playing' && l.suivant);
+          if (L) {
+            const s = Object.assign({}, L.suivant);
+            if (!s.image && env.SPOTIFY_ID) s.image = await pochetteSpotify(env, s.artiste + '|' + s.titre).catch(() => null);
+            return repondre({ source: 'sonos', courant: L.titre, file: [s] }, 200, entetes);
+          }
+        }
+        return repondre(F, 200, entetes);
+      }
       if (chemin === '/musique/pochette') return await pochetteMusique(env, url.searchParams.get('id') || '');
       if (chemin === '/musique/action' && request.method === 'POST') {
         let corps = {};
