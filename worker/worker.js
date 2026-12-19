@@ -33,7 +33,7 @@ const FLUX_TR = 'https://data.filbleu.fr/ws-tr/gtfs-rt/opendata/trip-updates';
 const FLUX_ALERTES = 'https://data.filbleu.fr/ws-tr/gtfs-rt/opendata/service-alerts';
 const FLUX_INCIDENTS = 'https://www.filbleu.fr/rss-incident.xml';   // l'info trafic du site filbleu.fr (travaux, déviations…)
 const CACHE_SECONDES = 30;   // les écrans redemandent toutes les 30 s
-const VERSION = '91';   // à changer à chaque mise à jour du code : vide les caches
+const VERSION = '92';   // à changer à chaque mise à jour du code : vide les caches
 
 // Horaires prévus, format compact : "jours" = n° de grille pour chaque jour depuis "debut",
 // chaque ligne "g=" = minutes depuis minuit, écrites en écarts successifs.
@@ -1382,7 +1382,7 @@ async function etatGroupesSonos(env) {
 }
 async function construireSonos(env, force) {
   const maintenant = Date.now();
-  if (!force && E(env).MUSIQUE_MEMO && maintenant - E(env).MUSIQUE_MEMO.t < 8000) return E(env).MUSIQUE_MEMO.res;
+  if (!force && E(env).MUSIQUE_MEMO && E(env).MUSIQUE_MEMO.res && E(env).MUSIQUE_MEMO.res.source === 'sonos' && maintenant - E(env).MUSIQUE_MEMO.t < 8000) return E(env).MUSIQUE_MEMO.res;
   // état partagé entre les instances du serveur (Sonos limite à 20 000 appels par jour)
   if (!force) {
     try {
@@ -1610,7 +1610,7 @@ async function compteSpotifyActif(env) {
   return null;
 }
 async function construireSpotify(env) {
-  if (E(env).MUSIQUE_MEMO && Date.now() - E(env).MUSIQUE_MEMO.t < 4000) return E(env).MUSIQUE_MEMO.res;
+  if (E(env).MUSIQUE_MEMO && E(env).MUSIQUE_MEMO.res && E(env).MUSIQUE_MEMO.res.source === 'spotify' && Date.now() - E(env).MUSIQUE_MEMO.t < 4000) return E(env).MUSIQUE_MEMO.res;
   const R = await lireReglages(env), c = await compteSpotifyActif(env);
   if (!c) throw new Error('Spotify n\'est plus connecté');
   const [rd, rp] = await Promise.all([spotify(env, c, '/me/player/devices'), spotify(env, c, '/me/player')]);
@@ -2525,12 +2525,12 @@ export default {
           // compte Sonos connecté mais sans enceintes : on le dit, et on repropose les QR codes (autre compte, ou Spotify)
           const s = await construireSonos(env).catch(e => ({ erreurSonos: String(e && e.message || e) }));
           // Sonos sans enceinte mais Spotify connecté : on bascule sur Spotify
-          if (s.erreurSonos && env.CADRE_INFO && env.CADRE_INFO.spotify && env.SPOTIFY_ID) {
+          if (s.erreurSonos && !/429/.test(s.erreurSonos) && env.CADRE_INFO && env.CADRE_INFO.spotify && env.SPOTIFY_ID) {
             const sp = await construireSpotify(env).catch(() => null);
             // seulement si Spotify voit au moins une enceinte (sinon on garderait un écran vide en cachant l'erreur Sonos)
             if (sp && sp.lecteurs && sp.lecteurs.length) return repondre(await avecDerniere(env, Object.assign(sp, { erreurSonos: s.erreurSonos })), 200, entetes);
           }
-          if (s.erreurSonos) return repondre({ erreur: s.erreurSonos, absent: true, alerte: /Aucun système/.test(s.erreurSonos) ? 'Le compte Sonos connecté n\'a aucune enceinte. Scanne le code Sonos et connecte-toi avec le compte qui gère les enceintes de la maison.' : 'Sonos ne répond pas : ' + s.erreurSonos,
+          if (s.erreurSonos) return repondre({ erreur: s.erreurSonos, absent: true, alerte: /429/.test(s.erreurSonos) ? 'Sonos limite le nombre de demandes par jour et le cadre a dépassé cette limite : la musique revient toute seule dès que Sonos la remet à zéro.' : /Aucun système/.test(s.erreurSonos) ? 'Le compte Sonos connecté n\'a aucune enceinte. Scanne le code Sonos et connecte-toi avec le compte qui gère les enceintes de la maison.' : 'Sonos ne répond pas : ' + s.erreurSonos,
             connecter: { sonos: !!env.SONOS_ID, spotify: !!env.SPOTIFY_ID }, lecteurs: [], favoris: [], comptes: [] }, 200, entetes);
           return repondre(await avecDerniere(env, s), 200, entetes);
         }
