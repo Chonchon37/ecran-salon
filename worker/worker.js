@@ -2487,7 +2487,8 @@ export default {
           // Sonos sans enceinte mais Spotify connecté : on bascule sur Spotify
           if (s.erreurSonos && env.CADRE_INFO && env.CADRE_INFO.spotify && env.SPOTIFY_ID) {
             const sp = await construireSpotify(env).catch(() => null);
-            if (sp && sp.lecteurs) return repondre(await avecDerniere(env, sp), 200, entetes);
+            // seulement si Spotify voit au moins une enceinte (sinon on garderait un écran vide en cachant l'erreur Sonos)
+            if (sp && sp.lecteurs && sp.lecteurs.length) return repondre(await avecDerniere(env, Object.assign(sp, { erreurSonos: s.erreurSonos })), 200, entetes);
           }
           if (s.erreurSonos) return repondre({ erreur: s.erreurSonos, absent: true, alerte: /Aucun système/.test(s.erreurSonos) ? 'Le compte Sonos connecté n\'a aucune enceinte. Scanne le code Sonos et connecte-toi avec le compte qui gère les enceintes de la maison.' : 'Sonos ne répond pas : ' + s.erreurSonos,
             connecter: { sonos: !!env.SONOS_ID, spotify: !!env.SPOTIFY_ID }, lecteurs: [], favoris: [], comptes: [] }, 200, entetes);
