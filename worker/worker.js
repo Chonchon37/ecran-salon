@@ -33,7 +33,7 @@ const FLUX_TR = 'https://data.filbleu.fr/ws-tr/gtfs-rt/opendata/trip-updates';
 const FLUX_ALERTES = 'https://data.filbleu.fr/ws-tr/gtfs-rt/opendata/service-alerts';
 const FLUX_INCIDENTS = 'https://www.filbleu.fr/rss-incident.xml';   // l'info trafic du site filbleu.fr (travaux, déviations…)
 const CACHE_SECONDES = 30;   // les écrans redemandent toutes les 30 s
-const VERSION = '92';   // à changer à chaque mise à jour du code : vide les caches
+const VERSION = '93';   // à changer à chaque mise à jour du code : vide les caches
 
 // Horaires prévus, format compact : "jours" = n° de grille pour chaque jour depuis "debut",
 // chaque ligne "g=" = minutes depuis minuit, écrites en écarts successifs.
@@ -1609,13 +1609,14 @@ async function compteSpotifyActif(env) {
   for (const c of COMPTES_SPOTIFY) if (await jetonSpotify(env, c)) return c;
   return null;
 }
-async function construireSpotify(env) {
-  if (E(env).MUSIQUE_MEMO && E(env).MUSIQUE_MEMO.res && E(env).MUSIQUE_MEMO.res.source === 'spotify' && Date.now() - E(env).MUSIQUE_MEMO.t < 4000) return E(env).MUSIQUE_MEMO.res;
+async function construireSpotify(env, restreints) {
+  if (!restreints && E(env).MUSIQUE_MEMO && E(env).MUSIQUE_MEMO.res && E(env).MUSIQUE_MEMO.res.source === 'spotify' && Date.now() - E(env).MUSIQUE_MEMO.t < 4000) return E(env).MUSIQUE_MEMO.res;
   const R = await lireReglages(env), c = await compteSpotifyActif(env);
   if (!c) throw new Error('Spotify n\'est plus connecté');
   const [rd, rp] = await Promise.all([spotify(env, c, '/me/player/devices'), spotify(env, c, '/me/player')]);
   const d = rd && rd.ok ? await rd.json() : { devices: [] }, p = rp && rp.status === 200 ? await rp.json() : null;
-  const lecteurs = (d.devices || []).filter(x => x.id && !x.is_restricted).map(x => {
+  // « restreints » : on montre aussi l'enceinte qui joue même si Spotify ne la laisse pas piloter (ex. Sonos)
+  const lecteurs = (d.devices || []).filter(x => x.id && (!x.is_restricted || (restreints && p && p.device && p.device.id === x.id))).map(x => {
     const id = 'spotify:' + x.id, actifIci = p && p.device && p.device.id === x.id, it = actifIci && p.item || {};
     let image = null;
     const img = it.album && it.album.images && it.album.images.length ? it.album.images[0].url : null;
@@ -1638,7 +1639,7 @@ async function construireSpotify(env) {
     if (rd.status === 403) res.alerte = 'Spotify refuse ce compte : il faut l\'ajouter dans l\'appli Spotify du cadre (developer.spotify.com → User Management), puis relancer la connexion.';
     else if (rd.status !== 429) res.alerte = 'Spotify ne répond pas (' + rd.status + ').';
   }
-  E(env).MUSIQUE_MEMO = { t: Date.now(), res };
+  if (!restreints) E(env).MUSIQUE_MEMO = { t: Date.now(), res };
   return res;
 }
 async function actionSpotify(env, c) {
@@ -2529,6 +2530,11 @@ export default {
             const sp = await construireSpotify(env).catch(() => null);
             // seulement si Spotify voit au moins une enceinte (sinon on garderait un écran vide en cachant l'erreur Sonos)
             if (sp && sp.lecteurs && sp.lecteurs.length) return repondre(await avecDerniere(env, Object.assign(sp, { erreurSonos: s.erreurSonos })), 200, entetes);
+          }
+          // quota Sonos atteint : on montre au moins ce que joue le compte Spotify (titre, pochette, progression)
+          if (s.erreurSonos && /429/.test(s.erreurSonos) && env.CADRE_INFO && env.CADRE_INFO.spotify && env.SPOTIFY_ID) {
+            const sp = await construireSpotify(env, true).catch(() => null);
+            if (sp && sp.lecteurs && sp.lecteurs.some(l => l.etat !== 'idle')) return repondre(await avecDerniere(env, Object.assign(sp, { erreurSonos: s.erreurSonos })), 200, entetes);
           }
           if (s.erreurSonos) return repondre({ erreur: s.erreurSonos, absent: true, alerte: /429/.test(s.erreurSonos) ? 'Sonos limite le nombre de demandes par jour et le cadre a dépassé cette limite : la musique revient toute seule dès que Sonos la remet à zéro.' : /Aucun système/.test(s.erreurSonos) ? 'Le compte Sonos connecté n\'a aucune enceinte. Scanne le code Sonos et connecte-toi avec le compte qui gère les enceintes de la maison.' : 'Sonos ne répond pas : ' + s.erreurSonos,
             connecter: { sonos: !!env.SONOS_ID, spotify: !!env.SPOTIFY_ID }, lecteurs: [], favoris: [], comptes: [] }, 200, entetes);
