@@ -33,7 +33,7 @@ const FLUX_TR = 'https://data.filbleu.fr/ws-tr/gtfs-rt/opendata/trip-updates';
 const FLUX_ALERTES = 'https://data.filbleu.fr/ws-tr/gtfs-rt/opendata/service-alerts';
 const FLUX_INCIDENTS = 'https://www.filbleu.fr/rss-incident.xml';   // l'info trafic du site filbleu.fr (travaux, déviations…)
 const CACHE_SECONDES = 30;   // les écrans redemandent toutes les 30 s
-const VERSION = '93';   // à changer à chaque mise à jour du code : vide les caches
+const VERSION = '94';   // à changer à chaque mise à jour du code : vide les caches
 
 // Horaires prévus, format compact : "jours" = n° de grille pour chaque jour depuis "debut",
 // chaque ligne "g=" = minutes depuis minuit, écrites en écarts successifs.
@@ -1625,6 +1625,16 @@ async function construireSpotify(env, restreints) {
       app: 'Spotify', volume: typeof x.volume_percent === 'number' ? x.volume_percent : null, image, duree: it.duration_ms ? it.duration_ms / 1000 : 0,
       position: actifIci && p.progress_ms ? p.progress_ms / 1000 : 0, majPos: Date.now() };
   });
+  // enceinte qui joue mais absente de la liste (Spotify cache souvent les Sonos) : on la montre quand même
+  if (restreints && p && p.item && !lecteurs.some(l => l.etat !== 'idle')) {
+    const it = p.item, id = 'spotify:' + ((p.device && p.device.id) || 'actif');
+    let image = null;
+    const img = it.album && it.album.images && it.album.images.length ? it.album.images[0].url : null;
+    if (img) { image = 'p2-' + String(it.name || '').length + '-' + (it.name || ''); E(env).IMAGES_MUSIQUE[id] = img; (E(env).IMAGES_V || (E(env).IMAGES_V = {}))[id] = image; }
+    lecteurs.push({ id, nom: (p.device && p.device.name) || 'Spotify', etat: p.is_playing ? 'playing' : 'paused', titre: it.name || '', artiste: (it.artists || []).map(a => a.name).join(', '),
+      app: 'Spotify', volume: p.device && typeof p.device.volume_percent === 'number' ? p.device.volume_percent : null, image, duree: it.duration_ms ? it.duration_ms / 1000 : 0,
+      position: p.progress_ms ? p.progress_ms / 1000 : 0, majPos: Date.now() });
+  }
   lecteurs.sort((a, b) => a.nom.localeCompare(b.nom, 'fr'));
   const comptes = [];
   for (const k of COMPTES_SPOTIFY) {
