@@ -33,7 +33,7 @@ const FLUX_TR = 'https://data.filbleu.fr/ws-tr/gtfs-rt/opendata/trip-updates';
 const FLUX_ALERTES = 'https://data.filbleu.fr/ws-tr/gtfs-rt/opendata/service-alerts';
 const FLUX_INCIDENTS = 'https://www.filbleu.fr/rss-incident.xml';   // l'info trafic du site filbleu.fr (travaux, déviations…)
 const CACHE_SECONDES = 30;   // les écrans redemandent toutes les 30 s
-const VERSION = '90';   // à changer à chaque mise à jour du code : vide les caches
+const VERSION = '91';   // à changer à chaque mise à jour du code : vide les caches
 
 // Horaires prévus, format compact : "jours" = n° de grille pour chaque jour depuis "debut",
 // chaque ligne "g=" = minutes depuis minuit, écrites en écarts successifs.
@@ -1350,11 +1350,19 @@ async function jetonSonos(env) {
   E(env).SONOS_JETON = n;
   return n.acces;
 }
+const CLE_CACHE_SONOS = (env, quoi) => 'https://cache.ecran-salon.local/v' + VERSION + '/sonos-' + quoi + '-' + (env.CADRE || 'principal');
 async function sonos(env, chemin, options) {
+  // quota Sonos dépassé (20 000 appels/jour) : on arrête d'appeler pendant 15 min, pour toutes les instances
+  if (E(env).SONOS_PAUSE > Date.now()) throw new Error('Sonos 429 : quota du jour atteint, nouvel essai dans quelques minutes');
+  try { const p = await caches.default.match(CLE_CACHE_SONOS(env, 'pause')); if (p) { E(env).SONOS_PAUSE = Date.now() + 60000; throw new Error('Sonos 429 : quota du jour atteint, nouvel essai dans quelques minutes'); } } catch (e) { if (/429/.test(e.message)) throw e; }
   const jeton = await jetonSonos(env);
   if (!jeton) throw new Error('Sonos n\'est pas connecté');
   const o = options || {};
   const r = await fetch(SONOS_API + chemin, { method: o.method || 'GET', headers: { Authorization: 'Bearer ' + jeton, 'Content-Type': 'application/json' }, body: o.body ? JSON.stringify(o.body) : undefined });
+  if (r.status === 429) {
+    E(env).SONOS_PAUSE = Date.now() + 900000;
+    await caches.default.put(CLE_CACHE_SONOS(env, 'pause'), new Response('1', { headers: { 'Cache-Control': 'max-age=900' } })).catch(() => null);
+  }
   if (!r.ok) throw new Error('Sonos ' + r.status + ' : ' + (await r.text()).slice(0, 120));
   const t = await r.text();
   return t ? JSON.parse(t) : {};
@@ -1372,17 +1380,43 @@ async function etatGroupesSonos(env) {
   const hh = await foyerSonos(env), g = await sonos(env, '/households/' + hh + '/groups');
   return { hh, groupes: g.groups || [], joueurs: g.players || [] };
 }
-async function construireSonos(env) {
-  if (E(env).MUSIQUE_MEMO && Date.now() - E(env).MUSIQUE_MEMO.t < 4000) return E(env).MUSIQUE_MEMO.res;
+async function construireSonos(env, force) {
+  const maintenant = Date.now();
+  if (!force && E(env).MUSIQUE_MEMO && maintenant - E(env).MUSIQUE_MEMO.t < 8000) return E(env).MUSIQUE_MEMO.res;
+  // état partagé entre les instances du serveur (Sonos limite à 20 000 appels par jour)
+  if (!force) {
+    try {
+      const c = await caches.default.match(CLE_CACHE_SONOS(env, 'etat'));
+      if (c) {
+        const j = await c.json();
+        Object.assign(E(env).IMAGES_MUSIQUE, j.images || {}); E(env).IMAGES_V = Object.assign(E(env).IMAGES_V || {}, j.imagesV || {});
+        for (const l of j.res.lecteurs) if (l.etat === 'playing' && l.majPos) { l.position = Math.min(l.duree || 1e9, l.position + (maintenant - l.majPos) / 1000); l.majPos = maintenant; }
+        E(env).MUSIQUE_MEMO = { t: maintenant, res: j.res };
+        return j.res;
+      }
+    } catch (e) {}
+  }
   const { hh, groupes, joueurs } = await etatGroupesSonos(env);
-  const infos = {};
+  // mémoire longue (1 h) : dernière lecture connue de chaque groupe, pour ne pas tout redemander
+  let prec = {};
+  try { const p = await caches.default.match(CLE_CACHE_SONOS(env, 'prec')); if (p) prec = await p.json(); } catch (e) {}
+  const infos = {}, prec2 = {};
   await Promise.all(groupes.map(async x => {
-    const [meta, vol, lec] = await Promise.all([
-      sonos(env, '/groups/' + x.id + '/playbackMetadata').catch(() => ({})),
-      sonos(env, '/groups/' + x.id + '/groupVolume').catch(() => ({})),
-      sonos(env, '/groups/' + x.id + '/playback').catch(() => ({}))]);
-    infos[x.id] = { x, meta, vol, lec };
+    const st = x.playbackState || '', p = prec[x.id];
+    const enLecture = /PLAYING|BUFFERING/.test(st), enPause = /PAUSED/.test(st);
+    let meta = p ? p.meta : {}, vol = p ? p.vol : {}, lec = { playbackState: st, positionMillis: p ? p.pos : 0 };
+    // en lecture : titre + volume à chaque relevé ; en pause : toutes les 5 min ; à l'arrêt : rien
+    if (enLecture || (enPause && (!p || maintenant - p.t > 300000))) {
+      [meta, vol] = await Promise.all([sonos(env, '/groups/' + x.id + '/playbackMetadata').catch(() => meta), sonos(env, '/groups/' + x.id + '/groupVolume').catch(() => vol)]);
+      const piste = meta && meta.currentItem && meta.currentItem.track && meta.currentItem.track.name;
+      // position : relue seulement quand le morceau change, sinon calculée
+      if (!p || p.piste !== piste || !enLecture) lec = await sonos(env, '/groups/' + x.id + '/playback').catch(() => lec);
+      else lec.positionMillis = p.pos + (p.etat === 'PLAYING' ? maintenant - p.t : 0);
+      prec2[x.id] = { t: maintenant, meta, vol, pos: lec.positionMillis || 0, piste, etat: enLecture ? 'PLAYING' : st };
+    } else if (p) prec2[x.id] = Object.assign({}, p, { etat: st });
+    infos[x.id] = { x, meta: meta || {}, vol: vol || {}, lec };
   }));
+  caches.default.put(CLE_CACHE_SONOS(env, 'prec'), new Response(JSON.stringify(prec2), { headers: { 'Cache-Control': 'max-age=3600' } })).catch(() => null);
   const fiche = (id, nom, inf, volume) => {
     const meta = inf ? inf.meta : {}, lec = inf ? inf.lec : {}, it = meta.currentItem || {}, tr = it.track || {};
     let image = null;
@@ -1405,7 +1439,6 @@ async function construireSonos(env) {
     const gr = groupeDe(p.id), inf = gr && infos[gr.id], seul = gr && (gr.playerIds || []).length === 1;
     // pièce regroupée avec d'autres : on montre ce qui joue, et son volume à elle
     let v = inf && inf.vol.volume;
-    if (gr && !seul) v = await sonos(env, '/players/' + p.id + '/playerVolume').then(r => r.volume).catch(() => v);
     seuls.push(fiche('sonos:p:' + p.id, p.name, inf, v));
   }
   seuls.sort((a, b) => a.nom.localeCompare(b.nom, 'fr'));
@@ -1435,6 +1468,12 @@ async function construireSonos(env) {
   }
   const res = { maj: Date.now(), source: 'sonos', alerteSpotify, lecteurs, favoris: L.favoris.map(x => x.nom), spotify: false, spotifyConfigure: false, comptes, playlists: comptes.length ? comptes[0].playlists : [] };
   E(env).MUSIQUE_MEMO = { t: Date.now(), res };
+  // en lecture : relevé toutes les 30 s, ou juste après la fin du morceau en cours ; sinon toutes les minutes
+  const restes = lecteurs.filter(l => l.etat === 'playing' && l.duree).map(l => l.duree - l.position);
+  const ttl = lecteurs.some(l => l.etat === 'playing') ? Math.round(Math.max(6, Math.min(30, restes.length ? Math.min.apply(null, restes) + 3 : 30))) : 60;
+  const ids = lecteurs.map(l => l.id), images = {}, imagesV = {};
+  for (const id of ids) { if (E(env).IMAGES_MUSIQUE[id]) images[id] = E(env).IMAGES_MUSIQUE[id]; if ((E(env).IMAGES_V || {})[id]) imagesV[id] = E(env).IMAGES_V[id]; }
+  caches.default.put(CLE_CACHE_SONOS(env, 'etat'), new Response(JSON.stringify({ res, images, imagesV }), { headers: { 'Cache-Control': 'max-age=' + ttl } })).catch(() => null);
   return res;
 }
 // Groupe Sonos à piloter pour un identifiant ; « lancer » : la pièce choisie joue seule, « Partout » regroupe toutes les pièces
@@ -1458,6 +1497,7 @@ async function groupeSonos(env, id, lancer) {
 }
 async function actionSonos(env, c) {
   const id = String(c.id || '');
+  caches.default.delete(CLE_CACHE_SONOS(env, 'etat')).catch(() => null);
   if (!/^sonos:[\w:.-]+$/.test(id)) return { ok: false, erreur: 'Enceinte inconnue' };
   E(env).MUSIQUE_MEMO = null;
   const ok = p => p.then(() => ({ ok: true }), e => ({ ok: false, erreur: String(e.message || e) }));
