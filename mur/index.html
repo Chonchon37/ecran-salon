@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Mur du salon — écran de veille</title>
-<meta name="claude:search" content="Écran de veille plein écran pour vidéoprojecteur, sur fond noir pour que le mur reste visible. Cinq scènes en trompe-l'œil qui tournent : galerie de tableaux d'art contemporain générés, fenêtre cintrée avec ciel à l'heure réelle, plantes suspendues qui bougent, grande toile abstraite animée et néon coucher de soleil. Pilotable avec les flèches de la télécommande.">
+<meta name="claude:search" content="Écran de veille plein écran pour vidéoprojecteur, sur fond noir pour que le mur reste visible. Deux scènes en trompe-l'œil qui alternent : galerie de tableaux d'art contemporain générés et plantes suspendues qui bougent. Pilotable avec les flèches de la télécommande.">
 
 <style>
 html,body{margin:0;height:100%;background:#000;overflow:hidden;cursor:none}
@@ -279,7 +279,7 @@ const neon={id:'neon',name:'Néon « Coucher de soleil »',enter(){this.main=nul
   ctx.globalAlpha=hum;ctx.drawImage(this.main,0,0);ctx.globalAlpha=hum*f;ctx.drawImage(this.fl,0,0);ctx.globalAlpha=1}};
 
 /* ============ Moteur : rotation, fondus, télécommande ============ */
-const ALL=[gallery,windowS,plants,bigart,neon];
+const ALL=[gallery,plants];
 let list=ALL;if(P.get('scenes')){const ids=P.get('scenes').split(',');list=ALL.filter(s=>ids.includes(s.id));if(!list.length)list=ALL}
 const DUR=(+P.get('duree')||180)*1000,FADE=1400;
 let cur=0,start=performance.now(),trans=null,paused=false;
