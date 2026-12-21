@@ -174,7 +174,7 @@ html.nuit .voile{background:linear-gradient(90deg,rgba(43,32,25,0) 0,rgba(43,32,
 .pochette.nue:before{content:'';position:absolute;left:-18%;top:-22%;width:70%;height:70%;border-radius:50%;background:rgba(255,255,255,.16)}
 .pochette.nue:after{content:'';position:absolute;right:-24%;bottom:-28%;width:80%;height:80%;border-radius:50%;background:rgba(0,0,0,.10)}
 .pochette.nue svg{position:relative;z-index:1;width:30%;height:30%}
-.pochette.joue{will-change:transform;-webkit-animation:respire 6s ease-in-out infinite;animation:respire 6s ease-in-out infinite;box-shadow:0 30px 60px -26px rgba(0,0,0,.65)}
+.pochette.joue{will-change:transform;-webkit-animation:respire 6s steps(16) infinite;animation:respire 6s steps(16) infinite;box-shadow:0 30px 60px -26px rgba(0,0,0,.65)}
 @-webkit-keyframes respire{0%,100%{-webkit-transform:scale(1)}50%{-webkit-transform:scale(1.018)}}
 @keyframes respire{0%,100%{transform:scale(1)}50%{transform:scale(1.018)}}
 .eq{display:inline-flex;align-items:flex-end;height:16px;margin-right:11px;vertical-align:-1px}
@@ -273,8 +273,14 @@ html.pixel .bt:active{border-radius:22px!important}
 
 /* Dans le cadre : les formes du fond sont dessinées une seule fois par l'écran principal (continues jusqu'à la barre du bas) */
 html.pixel.encadre,html.pixel.encadre.nuit,html.pixel.encadre body,html.pixel.encadre.nuit body,html.pixel.encadre .grille,html.pixel.encadre.nuit .grille{background:transparent!important;background-image:none!important}
+html.pixel.nuit body.immersif{--on-ink:#1B1410}
 html.pixel body.immersif{background:transparent!important;background-image:none!important}
 /* Page cachée (autre onglet ou veille) : animations en pause, rien à recalculer */
+/* Repos : les signaux « en direct » et la vigilance jaune s'animent quand la page arrive, puis 6 s par minute.
+   Entre-temps l'image est fixe : le cadre n'a plus rien à redessiner (les alertes orange/rouge et les bouchons continuent). */
+html[data-calme] .vigi:not(.orange):not(.rouge):after,html[data-calme] .vigi:not(.orange):not(.rouge) svg,html[data-calme] .live,html[data-calme] .live:after,html[data-calme] .tr-live,html[data-calme] .tm-direct:not(.bouchons):after{-webkit-animation:none!important;animation:none!important}
+/* Style Pixel : une seule police partout (Fraunces n'y est plus chargée, les chiffres retombaient en Arial) */
+html.pixel body *{font-family:"Google Sans Flex",Roboto,Arial,sans-serif!important}
 html{touch-action:manipulation}
 html.cachee *,html.cachee *:before,html.cachee *:after{-webkit-animation-play-state:paused!important;animation-play-state:paused!important}
 
@@ -332,7 +338,7 @@ body.immersif #hero.scene-lecture,html.nuit body.immersif #hero.scene-lecture{ba
 #hero .barre{position:relative;height:16px;background:transparent!important;overflow:visible}
 #hero .barre:before{content:'';position:absolute;left:0;right:0;top:6px;height:4px;border-radius:4px;background:rgba(127,127,127,.28)}
 #hero .barre i{position:relative;display:block;height:16px;border-radius:0;background:transparent;overflow:hidden}
-#hero .barre i b{position:absolute;left:0;top:0;bottom:0;width:780px;background:var(--accent);-webkit-mask-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='26' height='16'%3E%3Cpath d='M0 8 Q6.5 2 13 8 T26 8' fill='none' stroke='%23000' stroke-width='4.2' stroke-linecap='round'/%3E%3C/svg%3E");-webkit-mask-repeat:repeat-x;mask-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='26' height='16'%3E%3Cpath d='M0 8 Q6.5 2 13 8 T26 8' fill='none' stroke='%23000' stroke-width='4.2' stroke-linecap='round'/%3E%3C/svg%3E");mask-repeat:repeat-x;will-change:transform;-webkit-animation:vague 1.3s linear infinite;animation:vague 1.3s linear infinite}
+#hero .barre i b{position:absolute;left:0;top:0;bottom:0;width:780px;background:var(--accent);-webkit-mask-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='26' height='16'%3E%3Cpath d='M0 8 Q6.5 2 13 8 T26 8' fill='none' stroke='%23000' stroke-width='4.2' stroke-linecap='round'/%3E%3C/svg%3E");-webkit-mask-repeat:repeat-x;mask-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='26' height='16'%3E%3Cpath d='M0 8 Q6.5 2 13 8 T26 8' fill='none' stroke='%23000' stroke-width='4.2' stroke-linecap='round'/%3E%3C/svg%3E");mask-repeat:repeat-x;will-change:transform;-webkit-animation:vague 1.3s steps(26) infinite;animation:vague 1.3s steps(26) infinite}
 #hero .barre.arret i b{-webkit-animation:none;animation:none;-webkit-mask-image:none;mask-image:none;top:6px;bottom:auto;height:4px;border-radius:4px}
 #hero .barre i:after{display:none}
 /* Dans le cadre, pendant la lecture : le fond aux couleurs de la pochette vient de l'écran principal (barre du bas comprise),
@@ -1062,7 +1068,7 @@ setInterval(function(){
 window.addEventListener('message', function(e){
   if (!e.data) return;
   if (e.data.type === 'theme') appliquerTheme(e.data.value);
-  if (e.data.type === 'actif') { var v = e.data.value === 'musique'; if (!v) tiroir(false); if (v && !visible) charger(); visible = v; }
+  if (e.data.type === 'actif') { var v = e.data.value === 'musique'; if (!v) tiroir(false); if (v && !visible) charger(); visible = v; if (v) { FILE_T = 0; setTimeout(chargerFile, 700); } }
 });
 // Toutes les 5 s quand la page est à l'écran, sinon toutes les 15 s (pour repérer vite une musique lancée sur Maison)
 var tour = 0;

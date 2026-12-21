@@ -136,6 +136,11 @@ html.pixel .bt:active{border-radius:22px!important}
 html.pixel.encadre,html.pixel.encadre.nuit,html.pixel.encadre body,html.pixel.encadre.nuit body,html.pixel.encadre .grille,html.pixel.encadre.nuit .grille{background:transparent!important;background-image:none!important}
 html.pixel body.immersif{background:transparent!important;background-image:none!important}
 /* Page cachée (autre onglet ou veille) : animations en pause, rien à recalculer */
+/* Repos : les signaux « en direct » et la vigilance jaune s'animent quand la page arrive, puis 6 s par minute.
+   Entre-temps l'image est fixe : le cadre n'a plus rien à redessiner (les alertes orange/rouge et les bouchons continuent). */
+html[data-calme] .vigi:not(.orange):not(.rouge):after,html[data-calme] .vigi:not(.orange):not(.rouge) svg,html[data-calme] .live,html[data-calme] .live:after,html[data-calme] .tr-live,html[data-calme] .tm-direct:not(.bouchons):after{-webkit-animation:none!important;animation:none!important}
+/* Style Pixel : une seule police partout (Fraunces n'y est plus chargée, les chiffres retombaient en Arial) */
+html.pixel body *{font-family:"Google Sans Flex",Roboto,Arial,sans-serif!important}
 html{touch-action:manipulation}
 html.cachee *,html.cachee *:before,html.cachee *:after{-webkit-animation-play-state:paused!important;animation-play-state:paused!important}
 /* ---- Pas encore d'agenda : QR code pour en ajouter un depuis le téléphone ---- */
@@ -200,6 +205,15 @@ html.cachee *,html.cachee *:before,html.cachee *:after{-webkit-animation-play-st
 // Économie : quand la page n'est pas à l'écran, ses animations sont en pause
 var PAGE_ID = (location.pathname.split('/').pop() || '').replace('.html', '');
 var PAGE_VISIBLE = true, PAGE_A_REDESSINER = false, PAGE_MASQUE_T = null;
+/* Animations d'appel : 9 s à l'arrivée sur la page, puis 6 s par minute (voir html[data-calme]) */
+var CALME_T = null;
+function animerUnPeu(ms){
+  var h = document.documentElement; clearTimeout(CALME_T);
+  h.removeAttribute('data-calme');
+  CALME_T = setTimeout(function(){ h.setAttribute('data-calme', '1'); }, ms);
+}
+animerUnPeu(9000);
+setInterval(function(){ if (PAGE_VISIBLE) animerUnPeu(6000); }, 60000);
 window.addEventListener('message', function(e){
   if (!e.data || e.data.type !== 'actif') return;
   var vis = e.data.value === PAGE_ID, h = document.documentElement;
@@ -209,6 +223,7 @@ window.addEventListener('message', function(e){
   // page quittée : ses animations ne s'arrêtent qu'après le fondu (0,6 s), pour ne pas saccader la transition
   if (!vis) { PAGE_MASQUE_T = setTimeout(function(){ PAGE_MASQUE_T = null; if (!PAGE_VISIBLE && !/\bcachee\b/.test(h.className)) h.className += ' cachee'; }, 700); return; }
   h.className = h.className.replace(/\s*\bcachee\b/g, '');
+  animerUnPeu(9000);
   if (PAGE_A_REDESSINER && typeof redessinerSiBesoin === 'function') redessinerSiBesoin();
   // les relevés réseau attendent la fin du fondu
   if (typeof surAffichage === 'function') setTimeout(function(){ if (PAGE_VISIBLE) surAffichage(); }, 700);

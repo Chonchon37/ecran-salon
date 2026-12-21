@@ -43,7 +43,7 @@ html.organique #clock{font-family:Fraunces,"Bricolage Grotesque",Georgia,serif;f
 /* Style « Pixel » (Material 3 Expressive) : barre du bas */
 html.pixel{--bg:#F0F3EA;--card:#FBFDF7;--card2:#E3E9DC;--ink:#191C17;--muted:#43483F;--line:#C3C8BC;--accent:#386A20;--warn:#A23F16;--warn-soft:#FFDBCD;--c-actif:#D2EFC2}
 html.pixel.nuit{--bg:#10140E;--card:#1C2019;--card2:#2A2F27;--ink:#E1E4DA;--muted:#C3C8BB;--line:#3E443A;--accent:#9CD67E;--warn:#FFB59A;--warn-soft:#5C1F04;--c-actif:#2B4A20}
-html.pixel body,html.pixel #clock{font-family:"Google Sans Flex",Roboto,Arial,sans-serif}
+html.pixel body,html.pixel body *{font-family:"Google Sans Flex",Roboto,Arial,sans-serif!important}
 html.pixel #stage{background:var(--bg) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1280 728' preserveAspectRatio='none'%3E %3Cpath fill='%23C6E8B6' fill-opacity='0.6' d='M-60 -40C120 -70 330 10 360 150C392 300 250 330 170 420C90 510 -10 520 -80 470Z'/%3E %3Cpath fill='%23FFD3BC' fill-opacity='0.6' d='M1340 330C1250 300 1120 360 1060 470C995 590 1060 700 1150 760L1360 790Z'/%3E %3Cpath fill='%23CFE0FF' fill-opacity='0.6' d='M610 -60C700 -20 860 -40 930 40C1000 120 920 200 800 190C690 180 640 240 560 200C470 150 520 -90 610 -60Z'/%3E %3Cpath fill='%23C6E8B6' fill-opacity='0.6' d='M380 760C420 650 560 600 660 640C760 680 780 740 760 800Z'/%3E %3C/svg%3E") no-repeat!important;background-size:100% 100%!important}
 html.pixel.nuit #stage{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1280 728' preserveAspectRatio='none'%3E %3Cpath fill='%2318291A' d='M-60 -40C120 -70 330 10 360 150C392 300 250 330 170 420C90 510 -10 520 -80 470Z'/%3E %3Cpath fill='%23112538' d='M1340 330C1250 300 1120 360 1060 470C995 590 1060 700 1150 760L1360 790Z'/%3E %3Cpath fill='%232B1C14' d='M610 -60C700 -20 860 -40 930 40C1000 120 920 200 800 190C690 180 640 240 560 200C470 150 520 -90 610 -60Z'/%3E %3Cpath fill='%2318291A' d='M380 760C420 650 560 600 660 640C760 680 780 740 760 800Z'/%3E %3C/svg%3E")!important}
 html.pixel .tab{height:56px;border-radius:28px;-webkit-transition:background-color .3s,color .3s,border-radius .18s;transition:background-color .3s,color .3s,border-radius .18s}
@@ -73,17 +73,21 @@ body{
 html.nuit #stage.teinte .tab.on{background:rgba(255,255,255,.13)}
 #slides iframe{
   position:absolute;left:0;top:0;width:1280px;height:728px;border:0;
-  opacity:0;visibility:hidden;transition:opacity .6s ease,visibility 0s linear .6s;
-  will-change:opacity;   /* chaque page garde sa couche graphique : le fondu ne la recrée pas */
+  /* « Fondu enchaîné » Material : l'ancienne page s'efface vite, puis la nouvelle monte doucement à sa place.
+     (Les pages sont transparentes : un fondu croisé superposait les deux textes pendant une demi-seconde.) */
+  opacity:0;visibility:hidden;-webkit-transform:translateY(18px);transform:translateY(18px);
+  transition:opacity .14s linear,visibility 0s linear .14s,-webkit-transform 0s linear .14s,transform 0s linear .14s;
+  will-change:opacity,transform;   /* chaque page garde sa couche graphique : le fondu ne la recrée pas */
 }
-#slides iframe.on{opacity:1;visibility:visible;transition:opacity .6s ease,visibility 0s}
+#slides iframe.on{opacity:1;visibility:visible;-webkit-transform:none;transform:none;
+  transition:opacity .3s linear .1s,visibility 0s linear .1s,-webkit-transform .5s cubic-bezier(.05,.7,.1,1) .1s,transform .5s cubic-bezier(.05,.7,.1,1) .1s}
 #nav{
   position:relative;height:72px;box-sizing:border-box;padding:0 30px 6px 22px;
   display:flex;align-items:center;
 }
 #bar{position:absolute;left:36px;right:36px;top:0;height:3px;border-radius:2px;background:var(--line);overflow:hidden}
 #barFill{height:100%;width:0;background:var(--accent)}
-#tabs{display:flex;align-items:center}
+#tabs{display:flex;align-items:center;flex:none}
 .tab{
   display:flex;align-items:center;height:50px;padding:0 15px;margin-right:4px;border-radius:25px;white-space:nowrap;
   font-size:18px;font-weight:600;color:var(--muted);cursor:pointer;transition:background-color .3s,color .3s;
@@ -97,23 +101,28 @@ html.nuit #stage.teinte .tab.on{background:rgba(255,255,255,.13)}
 .tab.on{padding:0 20px 0 17px}
 .tab.on span{max-width:200px;opacity:1;margin-left:10px}
 .tab.on svg{color:var(--accent)}
-#right{margin-left:auto;display:flex;align-items:center}
+#right{margin-left:auto;padding-left:12px;min-width:0;flex:0 1 auto;display:flex;align-items:center}
+#clock,#rouage,#pause,#fixe{flex:none}
 /* Vigilance Météo-France rappelée dans la barre du bas sur les onglets qui ne l'affichent pas (musique, agenda…) */
-.vgn{display:none;position:relative;z-index:0;align-items:center;margin-right:16px;padding:7px 14px;border-radius:999px;font-size:16px;font-weight:700;white-space:nowrap;cursor:pointer;max-width:420px;overflow:visible}
+.vgn{display:none;position:relative;z-index:0;align-items:center;margin-right:16px;padding:7px 14px;border-radius:999px;font-size:16px;font-weight:700;white-space:nowrap;cursor:pointer;max-width:430px;min-width:0;flex:0 1 auto;overflow:visible}
 .vgn.on{display:flex}
 .vgn svg{width:19px;height:19px;margin-right:7px;flex:none;-webkit-animation:vn-icone 2.2s ease-in-out infinite;animation:vn-icone 2.2s ease-in-out infinite}
-.vgn span{overflow:hidden;text-overflow:ellipsis;min-width:0}
-/* texte trop long : il défile doucement (deux copies, la boucle ne se voit pas) */
-.vgn span.defile{text-overflow:clip;-webkit-mask-image:linear-gradient(90deg,transparent 0,#000 14px,#000 calc(100% - 14px),transparent 100%);mask-image:linear-gradient(90deg,transparent 0,#000 14px,#000 calc(100% - 14px),transparent 100%)}
-.vgn span.defile i{display:inline-block;font-style:normal;padding-left:14px;-webkit-animation:vn-defile linear infinite;animation:vn-defile linear infinite;will-change:transform}
-.vgn span.defile em{font-style:normal;padding-right:48px}
+.vgn .vg-tx{display:block;min-width:0;overflow:hidden;line-height:1.15}
+.vgn .vg-n{display:block;font-size:13px;font-weight:700;opacity:.8}
+.vgn .vg-d{display:block;font-size:16px;overflow:hidden;text-overflow:ellipsis}
+/* détail trop long pour la pastille : il défile doucement deux fois, puis une fois par minute (deux copies, la boucle ne se voit pas) */
+.vgn .vg-d.defile{text-overflow:clip;-webkit-mask-image:linear-gradient(90deg,#000 calc(100% - 18px),transparent 100%);mask-image:linear-gradient(90deg,#000 calc(100% - 18px),transparent 100%)}
+.vgn .vg-d.defile i{display:inline-block;font-style:normal;will-change:transform}
+.vgn .vg-d.defile.va i{-webkit-animation:vn-defile 12s linear 1;animation:vn-defile 12s linear 1}
+.vgn .vg-d.defile em{font-style:normal;padding-right:48px}
 @-webkit-keyframes vn-defile{0%,8%{-webkit-transform:translateX(0)}100%{-webkit-transform:translateX(-50%)}}
 @keyframes vn-defile{0%,8%{transform:translateX(0)}100%{transform:translateX(-50%)}}
 .vgn:after{content:'';position:absolute;left:0;top:0;right:0;bottom:0;border-radius:inherit;background:inherit;opacity:0;z-index:-1;-webkit-animation:vn-halo 2.2s ease-out infinite;animation:vn-halo 2.2s ease-out infinite}
 .vgn.jaune{background:#F5D33C;color:#3B3000}.vgn.orange{background:#EE8323;color:#2B1400}.vgn.rouge{background:#D42F2F;color:#FFFFFF}
 .vgn.orange svg,.vgn.orange:after{-webkit-animation-duration:1.5s;animation-duration:1.5s}.vgn.rouge svg,.vgn.rouge:after{-webkit-animation-duration:1s;animation-duration:1s}
-@-webkit-keyframes vn-halo{0%{-webkit-transform:scale(1,1);opacity:.9}75%,100%{-webkit-transform:scale(1.12,1.7);opacity:0}}
-@keyframes vn-halo{0%{transform:scale(1,1);opacity:.9}75%,100%{transform:scale(1.12,1.7);opacity:0}}
+html[data-calme] .vgn.jaune svg,html[data-calme] .vgn.jaune:after{-webkit-animation:none;animation:none}
+@-webkit-keyframes vn-halo{0%{-webkit-transform:scale(1,1);opacity:.9}75%,100%{-webkit-transform:scale(1.05,1.24);opacity:0}}
+@keyframes vn-halo{0%{transform:scale(1,1);opacity:.9}75%,100%{transform:scale(1.05,1.24);opacity:0}}
 @-webkit-keyframes vn-icone{0%,100%{opacity:1}50%{opacity:.35}}
 @keyframes vn-icone{0%,100%{opacity:1}50%{opacity:.35}}
 #pause{
@@ -559,13 +568,14 @@ function construire(){
   S = CONFIG.SLIDES;
   for (var i = 0; i < S.length; i++) {
     var f = document.createElement('iframe');
-    f.src = S[i].fichier + (S[i].fichier.indexOf('?') < 0 ? '?' : '&') + 'theme=' + theme + (CLE ? '&cle=' + encodeURIComponent(CLE) : '') + '&v=' + CHARGE;
     f.setAttribute('scrolling', 'no');
-    (function(cadre){ cadre.addEventListener('load', function(){
+    (function(cadre, n){ cadre.addEventListener('load', function(){
+      if (!charges[n]) return;   // page encore vide
+      if (charges[n] === 1) { charges[n] = 2; clearTimeout(suiteT); suiteT = setTimeout(chargerSuivante, 250); }
       envoyerReglages(cadre);
       // la page vient de se charger : elle apprend tout de suite si elle est à l'écran (sinon ses animations tournent pour rien)
       try { if (S[actuel]) cadre.contentWindow.postMessage({ type: 'actif', value: S[actuel].id }, '*'); } catch (err) {}
-    }); })(f);
+    }); })(f, i);
     zoneSlides.appendChild(f);
     frames.push(f);
 
@@ -587,6 +597,23 @@ function construire(){
     t.addEventListener('webkitTransitionEnd', function(){ if (this === tabs[actuel]) verifierAnneau(); });
     tabs.push(t);
   }
+}
+
+// Les pages se chargent l'une après l'autre : d'abord celle qui est à l'écran, puis Musique (qui guette la lecture), puis les autres.
+// Huit pages ouvertes d'un coup occupaient tout le processeur du cadre pendant le démarrage.
+var charges = [], suiteT = null;
+function chargerPage(i){
+  if (charges[i] || !frames[i]) return;
+  charges[i] = 1;
+  var F = S[i].fichier;
+  frames[i].src = F + (F.indexOf('?') < 0 ? '?' : '&') + 'theme=' + theme + (CLE ? '&cle=' + encodeURIComponent(CLE) : '') + '&v=' + CHARGE;
+}
+function chargerSuivante(){
+  var k = indexSlide('musique');
+  if (k < 0 || charges[k]) for (k = 0; k < S.length && charges[k]; k++);
+  if (k >= S.length) return;
+  chargerPage(k);
+  clearTimeout(suiteT); suiteT = setTimeout(chargerSuivante, 6000);   // page qui tarde : on n'attend pas plus
 }
 
 /* ---------- Rotation automatique ---------- */
@@ -680,21 +707,38 @@ function majVigiNav(){
   if (!actif || id === 'accueil' || id === 'meteo') { el.className = 'vgn'; return; }
   var f = null;
   for (var i = 0; i < v.phenomenes.length && !f; i++) if (v.phenomenes[i].niveau === v.niveau) f = v.phenomenes[i];
-  var txt = 'Vigilance ' + v.niveau + (f ? ' · ' + f.nom + (f.periode ? ' ' + f.periode : '') : '');
-  var h = txt.replace(/&/g, '&amp;').replace(/</g, '&lt;');
-  if (el.getAttribute('data-t') !== txt || el.className.indexOf(v.niveau) < 0) {
-    el.setAttribute('data-t', txt);
-    el.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3.5 2.8 19.5h18.4z"/><path d="M12 10v4.5M12 17.2v.1"/></svg><span>' + h + '</span>';
+  function net(t){ return String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;'); }
+  var d = f ? f.nom + (f.periode ? ' ' + f.periode : '') : 'Voir la météo', cle = v.niveau + '|' + d;
+  if (el.getAttribute('data-t') !== cle || el.className.indexOf(v.niveau) < 0) {
+    el.setAttribute('data-t', cle);
+    el.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3.5 2.8 19.5h18.4z"/><path d="M12 10v4.5M12 17.2v.1"/></svg>' +
+      '<div class="vg-tx"><span class="vg-n">Vigilance ' + v.niveau + '</span><span class="vg-d">' + net(d) + '</span></div>';
     el.className = 'vgn on ' + v.niveau;
-    // trop long pour la pastille : défilement (vitesse constante, ~40 px/s)
-    var sp = el.getElementsByTagName('span')[0];
-    if (sp && sp.scrollWidth > sp.clientWidth + 2) {
-      sp.className = 'defile'; sp.innerHTML = '<i><em>' + h + '</em><em>' + h + '</em></i>';
-      var ii = sp.firstChild, d = Math.max(8, ii.offsetWidth / 2 / 40);
-      ii.style.webkitAnimationDuration = ii.style.animationDuration = d.toFixed(1) + 's';
-    }
   }
+  // la place disponible dépend de l'onglet ouvert : on mesure quand son nom a fini de s'afficher
+  clearTimeout(VGN_T); VGN_T = setTimeout(function(){
+    var sp = el.querySelector('.vg-d'); if (!sp) return;
+    if (sp.className !== 'vg-d') { sp.className = 'vg-d'; sp.innerHTML = net(d); }
+    if (sp.scrollWidth > sp.clientWidth + 2) {
+      sp.innerHTML = '<i><em>' + net(d) + '</em><em>' + net(d) + '</em></i>'; sp.className = 'vg-d defile va';
+      var ii = sp.firstChild, t = Math.max(8, ii.offsetWidth / 2 / 40).toFixed(1) + 's';
+      ii.style.webkitAnimationDuration = ii.style.animationDuration = t;
+      ii.style.webkitAnimationIterationCount = ii.style.animationIterationCount = 2;
+    }
+  }, 450);
 }
+var VGN_T = null, CALME_T = null;
+// Animations d'appel : 9 s quand un onglet s'ouvre, puis 6 s par minute ; entre-temps rien ne bouge, rien n'est redessiné
+function animerUnPeu(ms){
+  clearTimeout(CALME_T); document.documentElement.removeAttribute('data-calme');
+  CALME_T = setTimeout(function(){ document.documentElement.setAttribute('data-calme', '1'); }, ms);
+}
+setInterval(function(){
+  if (enVeille) return;
+  animerUnPeu(6000);
+  var sp = document.querySelector('#vigiNav .defile');   // un passage du texte par minute
+  if (sp && /\bon\b/.test(document.getElementById('vigiNav').className)) { sp.className = 'vg-d defile'; void sp.offsetWidth; sp.firstChild.style.webkitAnimationIterationCount = sp.firstChild.style.animationIterationCount = 1; sp.className = 'vg-d defile va'; }
+}, 60000);
 // toucher la pastille ouvre l'onglet Météo
 document.getElementById('vigiNav').addEventListener('click', function(){
   for (var k = 0; k < S.length; k++) if (S[k].id === 'meteo') { pauseJusqua = Date.now() + CONFIG.PAUSE_APRES_TOUCHER * 1000; majPause(); afficher(k); return; }
@@ -702,6 +746,8 @@ document.getElementById('vigiNav').addEventListener('click', function(){
 setTimeout(chargerVigiNav, 3000); setInterval(chargerVigiNav, 5 * 60000);
 function afficher(index){
   if (index === actuel) return;
+  chargerPage(index);
+  if (!suiteT) suiteT = setTimeout(chargerSuivante, 6000);
   for (var j = 0; j < frames.length; j++) {
     frames[j].className = (j === index) ? 'on' : '';
     tabs[j].className = (j === index) ? 'tab on' : 'tab';
@@ -710,7 +756,7 @@ function afficher(index){
   // chaque page sait si elle est à l'écran (la page Musique se met à jour plus souvent quand on la regarde)
   for (var q = 0; q < frames.length; q++) { try { frames[q].contentWindow.postMessage({ type: 'actif', value: S[index].id }, '*'); } catch (err) {} }
   document.documentElement.className = (theme === 'nuit' ? 'nuit' : '') + classeOrga();
-  majTeinte(); majVigiNav();
+  majTeinte(); majVigiNav(); animerUnPeu(9000);
   majHorloge();
   programmer();
 }
@@ -1018,12 +1064,39 @@ function surveillerReglages(){
   });
 }
 
-/* ---------- Rechargement de secours ---------- */
-function rechargerSiEnLigne(){
-  if (navigator.onLine === false) { setTimeout(rechargerSiEnLigne, 60000); return; }
-  recharger();
+/* ---------- Rechargement : seulement si une nouvelle version est en ligne ----------
+   (avant : toutes les heures, avec le cache vidé, donc toutes les pages et polices retéléchargées pour rien)
+   Chaque heure on demande juste la date des fichiers. Sans réponse exploitable, on recharge comme avant.
+   Une fois par jour, un rechargement complet pendant la veille (ou au plus tard après 30 h) garde le cadre en forme. */
+var SIGNATURE = '';
+function lireSignature(quandFini){
+  var L = ['index.html'], reste, res = [], i;
+  for (i = 0; i < S.length; i++) L.push(S[i].fichier);
+  reste = L.length;
+  function un(k){
+    var x = new XMLHttpRequest();
+    x.open('HEAD', L[k] + '?sig=' + Date.now(), true); x.timeout = 15000;
+    x.onloadend = function(){
+      res[k] = x.status === 200 ? (x.getResponseHeader('ETag') || x.getResponseHeader('Last-Modified') || '') : '';
+      if (--reste === 0) { for (var j = 0; j < L.length; j++) if (!res[j]) { quandFini(''); return; } quandFini(res.join('|')); }
+    };
+    x.send();
+  }
+  for (i = 0; i < L.length; i++) un(i);
 }
-setTimeout(rechargerSiEnLigne, CONFIG.RECHARGEMENT_MIN * 60000);
+setTimeout(function(){ if (S) lireSignature(function(s){ SIGNATURE = s; }); }, 15000);
+function rechargerSiUtile(){
+  setTimeout(rechargerSiUtile, CONFIG.RECHARGEMENT_MIN * 60000);
+  if (navigator.onLine === false || !S) return;
+  var age = (Date.now() - CHARGE) / 3600000;
+  if ((enVeille && age > 12) || age > 30) { recharger(); return; }
+  lireSignature(function(s){
+    if (s && !SIGNATURE) { SIGNATURE = s; return; }
+    if (s && s !== SIGNATURE) recharger();
+    else if (!s && !SIGNATURE) recharger();
+  });
+}
+setTimeout(rechargerSiUtile, CONFIG.RECHARGEMENT_MIN * 60000);
 
 /* ---------- Démarrage ---------- */
 // Au démarrage (Wi-Fi pas encore prêt, serveur lent) les réglages du cadre peuvent manquer : on réessaie
