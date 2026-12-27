@@ -1,0 +1,370 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=1280">
+<title>Cinéma</title>
+<script>/* polices : seulement celles du style choisi (le style Pixel n'utilise que Google Sans Flex) */(function(){var s=null;try{var m=/[?&]style=([^&#]*)/.exec(location.search);s=m?m[1]:null;if(!s){var R=window.parent!==window&&window.parent.REGLAGES;s=R&&R.theme&&R.theme.style;}}catch(e){}var l=document.createElement('link');l.rel='stylesheet';window.POLICE_ORGA='https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,600;12..96,700&family=Figtree:wght@400;500;600;700&family=Fraunces:opsz,wght,SOFT,WONK@9..144,500..700,0..100,0..1&display=swap';l.href=s==='pixel'?'https://fonts.googleapis.com/css2?family=Google+Sans+Flex:wght@400..800&display=swap':'https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,600;12..96,700&family=Figtree:wght@400;500;600;700&family=Fraunces:opsz,wght,SOFT,WONK@9..144,500..700,0..100,0..1&display=swap';l.id=s==='pixel'?'policePixel':'policeOrga';document.head.appendChild(l);})();</script>
+<style>
+/* pas de carré de surbrillance au toucher (Android) */
+*{-webkit-tap-highlight-color:rgba(0,0,0,0);-webkit-tap-highlight-color:transparent;outline:none}
+
+:root{
+  --bg:#E3E8DD; --card:#FAFBF8; --card2:#D9E0D1; --ink:#0F1712; --muted:#414D45; --line:#B7C1AF;
+  --accent:#587A57; --fete:#C98622; --fete-soft:#F4E4C6; --warn:#BC6430; --warn-soft:#F2DCCB;
+}
+html.nuit{
+  --bg:#0B1016; --card:#18212A; --card2:#26323E; --ink:#F4F7F3; --muted:#AEBAB4; --line:#3A4856;
+  --accent:#92B28E; --fete:#E0A847; --fete-soft:#33280F; --warn:#E38A52; --warn-soft:#3A2619;
+}
+html,body{margin:0;width:1280px;height:728px;overflow:hidden;background:var(--bg)}
+body{color:var(--ink);font-family:Figtree,Roboto,"Segoe UI",Arial,sans-serif;font-variant-numeric:tabular-nums;-webkit-font-smoothing:antialiased;transition:background-color .8s,color .8s}
+.h{font-family:Fraunces,"Bricolage Grotesque",Figtree,Arial,sans-serif}
+.wrap{box-sizing:border-box;width:1280px;height:728px;padding:24px 36px;display:flex;flex-direction:column}
+.card{background:var(--card);border-radius:20px;box-sizing:border-box;padding:24px 30px;transition:background-color .8s}
+.label{font-size:15px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);display:flex;align-items:center}
+.demo{margin-left:10px;font-size:12px;letter-spacing:.06em;padding:3px 9px;border-radius:20px;background:var(--warn-soft);color:var(--warn)}
+
+.entete{display:flex;align-items:center;flex:none}
+.entete .droite{margin-left:auto;font-size:15px;font-weight:600;color:var(--muted);letter-spacing:0;text-transform:none}
+.jours{display:flex;margin-top:14px;flex:none}
+.jr{flex:1;min-width:0;margin-right:8px;height:70px;border-radius:22px;background:var(--card);display:flex;flex-direction:column;align-items:center;justify-content:center;cursor:pointer;transition:border-radius .18s ease,background-color .2s,color .2s}
+.jr:last-child{margin-right:0}
+.jr b{font-size:25px;line-height:1.05;font-weight:700}
+.jr span{font-size:14px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+.jr.on{background:var(--accent);color:var(--on-ink);border-radius:35px}
+.jr.on span{color:inherit;opacity:.85}
+.jr.vide{opacity:.4}
+.zone{position:relative;flex:1;min-height:0;margin-top:14px}
+.films{position:absolute;left:0;top:0;right:0;bottom:0;overflow-y:auto;overflow-x:hidden;-webkit-overflow-scrolling:touch;scrollbar-width:none;padding-bottom:8px;box-sizing:border-box;display:flex;flex-wrap:wrap;align-content:flex-start}
+.films::-webkit-scrollbar{display:none}
+.film{box-sizing:border-box;width:394px;height:162px;margin:0 13px 13px 0;padding:12px;border-radius:26px;background:var(--card);display:flex;cursor:pointer;overflow:hidden}
+.film:nth-child(3n){margin-right:0}
+.film:active{border-radius:16px}
+.aff{flex:none;width:103px;height:138px;border-radius:16px;overflow:hidden;background:var(--card2);color:var(--muted);display:flex;align-items:center;justify-content:center;position:relative}
+.aff svg{width:38px;height:38px}
+.aff img{position:absolute;left:0;top:0;width:100%;height:100%;object-fit:cover;opacity:0;transition:opacity .3s}
+.aff img.ok{opacity:1}
+.f-tx{flex:1;min-width:0;margin-left:14px;display:flex;flex-direction:column}
+.f-t{font-size:20px;font-weight:700;line-height:1.14;max-height:46px;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+.f-m{font-size:15px;color:var(--muted);margin-top:4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.hs{display:flex;flex-wrap:wrap;margin-top:auto;max-height:68px;overflow:hidden}
+.hr{height:30px;line-height:30px;margin:4px 6px 0 0;padding:0 10px;border-radius:15px;background:var(--card2);font-size:17px;font-weight:700;white-space:nowrap}
+.hr i{font-style:normal;font-size:12px;font-weight:700;margin-left:5px;color:var(--p2)}
+.hr.proch{background:var(--c-actif,var(--accent));color:var(--ink)}
+.hr.fini{opacity:.38;text-decoration:line-through}
+.voile{position:absolute;left:0;right:0;bottom:0;height:64px;pointer-events:none;opacity:0;transition:opacity .2s}
+.zone.suite .voile{opacity:1}
+.bas{position:absolute;right:0;bottom:8px;height:52px;padding:0 22px 0 18px;border-radius:26px;background:var(--accent);color:var(--on-ink);font-size:18px;font-weight:700;display:none;align-items:center;cursor:pointer}
+.zone.suite .bas{display:flex}
+.bas svg{width:22px;height:22px;margin-right:8px}
+.msg{width:100%;margin-top:150px;text-align:center;font-size:27px;font-weight:600;color:var(--muted);line-height:1.4}
+/* fiche d'un film : toutes ses séances */
+.fond{position:absolute;left:0;top:0;right:0;bottom:0;background:rgba(0,0,0,.5);opacity:0;visibility:hidden;transition:opacity .2s,visibility 0s linear .2s;z-index:5}
+.fond.on{opacity:1;visibility:visible;transition:opacity .2s}
+.fiche{position:absolute;left:36px;right:36px;top:34px;bottom:24px;box-sizing:border-box;padding:30px;border-radius:32px;background:var(--card);display:flex;z-index:6;opacity:0;visibility:hidden;-webkit-transform:translateY(24px);transform:translateY(24px);transition:opacity .16s,visibility 0s linear .16s,transform 0s linear .16s}
+.fiche.on{opacity:1;visibility:visible;-webkit-transform:none;transform:none;transition:opacity .2s,transform .4s cubic-bezier(.05,.7,.1,1)}
+.fiche .aff{width:330px;height:440px;border-radius:26px}
+.fiche .aff svg{width:90px;height:90px}
+.fi-tx{flex:1;min-width:0;margin-left:34px;display:flex;flex-direction:column}
+.fi-t{font-size:42px;font-weight:700;line-height:1.05;letter-spacing:-.02em;margin-right:150px}
+.fi-m{font-size:21px;color:var(--muted);margin-top:10px;line-height:1.35}
+.fi-l{margin-top:18px;overflow-y:auto;flex:1;min-height:0}
+.fi-j{display:flex;align-items:center;padding:7px 0;border-top:2px solid var(--line)}
+.fi-j:first-child{border-top:0}
+.fi-j b{flex:none;width:190px;font-size:20px;font-weight:700}
+.fi-j .hs{margin:0;max-height:none}
+.fi-j .hr{height:36px;line-height:36px;border-radius:18px;font-size:19px;padding:0 14px;margin:2px 8px 2px 0}
+.fermer{position:absolute;right:24px;top:24px;height:52px;line-height:52px;padding:0 22px;border-radius:26px;background:var(--card2);font-size:18px;font-weight:700;cursor:pointer}
+
+/* =====================================================================
+   THÈME ORGANIQUE (jour sable / nuit braise) — commun à toutes les pages
+   ===================================================================== */
+:root{
+  --bg:#EFE8DA; --card:#FBF7EF; --card2:#ECE4D3; --ink:#2A2620; --muted:#6B6253; --line:#D9CFBC;
+  --accent:#4C6A40; --on-ink:#FBF7EF; --p2:#7A4E80; --p2-soft:#EFE6EE; --nous:#3F72A8; --fete:#8F5617; --fete-soft:#F3E0C4;
+  --ok:#3F6E35; --warn:#9A4520; --warn-soft:#F2DCCB; --rain:#4F7FA3; --rain-soft:#DCE6EA;
+  --sun:#D6952C; --moon:#A39FB8; --cloud:#BDB6A8; --cool:#7FA9BE; --warm:#D9973A; --nightband:#E2DCCF;
+  --go-bg:#E3EAD8; --go-ink:#2A2620; --go-acc:#3F6E35; --hurry-bg:#F2DCCB; --hurry-ink:#8A3E18; --none-bg:#ECE4D3; --none-ink:#6B6253;
+  --glow:#EFC777; --glow-ink:#5A3E08;
+  --ombre:0 8px 18px -12px rgba(90,70,40,.38);
+}
+html.nuit{
+  --bg:#16100D; --card:#2B2019; --card2:#3B2E25; --ink:#F6EDE4; --muted:#C2AE9E; --line:#433429;
+  --accent:#E0A86A; --on-ink:#16100D; --p2:#D8A1B8; --p2-soft:#3A2430; --nous:#8FB4DA; --fete:#F0B860; --fete-soft:#3E2C12;
+  --ok:#A9C77A; --warn:#F08A5A; --warn-soft:#3E2216; --rain:#9EC1D6; --rain-soft:#22303A;
+  --sun:#EDB257; --moon:#E3D3A8; --cloud:#6A5A4E; --cool:#86AFC4; --warm:#E2A04A; --nightband:#2A201A;
+  --go-bg:#2F2E20; --go-ink:#F6EDE4; --go-acc:#A9C77A; --hurry-bg:#3E2216; --hurry-ink:#F3A274; --none-bg:#3B2E25; --none-ink:#C2AE9E;
+  --glow:#E8B15A; --glow-ink:#2A1C04;
+  --ombre:inset 0 1px 0 rgba(255,236,214,.08);
+}
+body{background:var(--bg) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1280 728' preserveAspectRatio='none'%3E %3Cpath fill='%23C9D8BC' fill-opacity='0.6' d='M-60 -40C120 -70 330 10 360 150C392 300 250 330 170 420C90 510 -10 520 -80 470Z'/%3E %3Cpath fill='%23EBC9AE' fill-opacity='0.6' d='M1340 330C1250 300 1120 360 1060 470C995 590 1060 700 1150 760L1360 790Z'/%3E %3Cpath fill='%23EED9A6' fill-opacity='0.6' d='M610 -60C700 -20 860 -40 930 40C1000 120 920 200 800 190C690 180 640 240 560 200C470 150 520 -90 610 -60Z'/%3E %3Cpath fill='%23C9D8BC' fill-opacity='0.6' d='M380 760C420 650 560 600 660 640C760 680 780 740 760 800Z'/%3E %3C/svg%3E") no-repeat;background-size:1280px 728px}
+html.nuit body{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1280 728' preserveAspectRatio='none'%3E %3Cpath fill='%234A2416' d='M-60 -40C120 -70 330 10 360 150C392 300 250 330 170 420C90 510 -10 520 -80 470Z'/%3E %3Cpath fill='%233B2E14' d='M1340 330C1250 300 1120 360 1060 470C995 590 1060 700 1150 760L1360 790Z'/%3E %3Cpath fill='%232E1E14' d='M610 -60C700 -20 860 -40 930 40C1000 120 920 200 800 190C690 180 640 240 560 200C470 150 520 -90 610 -60Z'/%3E %3Cpath fill='%234A2416' d='M380 760C420 650 560 600 660 640C760 680 780 740 760 800Z'/%3E %3C/svg%3E")}
+body,body *{font-variation-settings:"SOFT" 100,"WONK" 0}
+.card,.tile,.scene,.day,.hero,.pn-item{box-shadow:var(--ombre)}
+.card{border-radius:30px 24px 32px 26px / 26px 30px 24px 30px}
+.card + .card{border-radius:24px 30px 26px 32px / 30px 24px 30px 26px}
+.tile{border-radius:26px 20px 28px 22px / 22px 26px 20px 26px}
+.chip,.tag,.ln-status,.demo{border-radius:999px}
+.scene{border-radius:28px 22px 30px 24px / 24px 28px 22px 28px}
+.hero{border-radius:30px 24px 32px 26px / 26px 30px 24px 30px}
+.day{border-radius:22px 18px 24px 18px / 18px 22px 18px 22px}
+.day.loin{background:rgba(251,247,239,.55);border-color:transparent}
+html.nuit .day.loin{background:rgba(43,32,25,.6)}
+/* =====================================================================
+   STYLE « PIXEL » (Material 3 Expressive) — commun à toutes les pages
+   Choisi dans l'admin (Affichage → Style) ; html.pixel au lieu du style organique.
+   ===================================================================== */
+html.pixel{
+  --bg:#F0F3EA; --card:#FBFDF7; --card2:#E3E9DC; --ink:#191C17; --muted:#43483F; --line:#C3C8BC;
+  --accent:#386A20; --on-ink:#FFFFFF; --p2:#6C4F8C; --p2-soft:#EEDCFF; --nous:#2E62A8; --fete:#8A5300; --fete-soft:#FFDDB5;
+  --ok:#2E6A2B; --warn:#A23F16; --warn-soft:#FFDBCD; --rain:#2C628E; --rain-soft:#D0E4FF;
+  --sun:#C98A00; --moon:#8C8FB3; --cloud:#B6BCB0; --cool:#4C8FB0; --warm:#D08A2C; --nightband:#E3E9DC;
+  --go-bg:#C7EFB4; --go-ink:#0A2100; --go-acc:#2E6A2B; --hurry-bg:#FFDBCD; --hurry-ink:#7A2E08; --none-bg:#E3E9DC; --none-ink:#43483F;
+  --glow:#F6C453; --glow-ink:#3D2E00; --ombre:none;
+  --c-meteo:#D6E8FF; --c-transports:#FFDCC9; --c-maison:#D2EFC2; --c-travail:#F2DAFF; --c-anniv:#FFD8E4; --c-musique:#CCEBE8; --c-actif:#D2EFC2;
+}
+html.pixel.nuit{
+  --bg:#10140E; --card:#1C2019; --card2:#2A2F27; --ink:#E1E4DA; --muted:#C3C8BB; --line:#3E443A;
+  --accent:#9CD67E; --on-ink:#0D3900; --p2:#D7BAFF; --p2-soft:#3F2B57; --nous:#A6C8FF; --fete:#FFB95C; --fete-soft:#4A2E00;
+  --ok:#9CD67E; --warn:#FFB59A; --warn-soft:#5C1F04; --rain:#9ECAFF; --rain-soft:#11324F;
+  --sun:#F2C04D; --moon:#DCD7A8; --cloud:#5D6558; --cool:#8FC4DE; --warm:#F0B062; --nightband:#20251E;
+  --go-bg:#1E4A12; --go-ink:#C7EFB4; --go-acc:#9CD67E; --hurry-bg:#5C1F04; --hurry-ink:#FFB59A; --none-bg:#2A2F27; --none-ink:#C3C8BB;
+  --glow:#E8B33C; --glow-ink:#261A00; --ombre:none;
+  --c-meteo:#16324D; --c-transports:#4A2817; --c-maison:#1E3A16; --c-travail:#3A2147; --c-anniv:#4A2032; --c-musique:#12403D; --c-actif:#2B4A20;
+}
+html.pixel body{background:var(--bg) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1280 728' preserveAspectRatio='none'%3E %3Cpath fill='%23C6E8B6' fill-opacity='0.6' d='M-60 -40C120 -70 330 10 360 150C392 300 250 330 170 420C90 510 -10 520 -80 470Z'/%3E %3Cpath fill='%23FFD3BC' fill-opacity='0.6' d='M1340 330C1250 300 1120 360 1060 470C995 590 1060 700 1150 760L1360 790Z'/%3E %3Cpath fill='%23CFE0FF' fill-opacity='0.6' d='M610 -60C700 -20 860 -40 930 40C1000 120 920 200 800 190C690 180 640 240 560 200C470 150 520 -90 610 -60Z'/%3E %3Cpath fill='%23C6E8B6' fill-opacity='0.6' d='M380 760C420 650 560 600 660 640C760 680 780 740 760 800Z'/%3E %3C/svg%3E") no-repeat!important;background-size:100% 100%!important;font-family:"Google Sans Flex",Roboto,Arial,sans-serif}
+html.pixel.nuit body{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1280 728' preserveAspectRatio='none'%3E %3Cpath fill='%2318291A' d='M-60 -40C120 -70 330 10 360 150C392 300 250 330 170 420C90 510 -10 520 -80 470Z'/%3E %3Cpath fill='%23112538' d='M1340 330C1250 300 1120 360 1060 470C995 590 1060 700 1150 760L1360 790Z'/%3E %3Cpath fill='%232B1C14' d='M610 -60C700 -20 860 -40 930 40C1000 120 920 200 800 190C690 180 640 240 560 200C470 150 520 -90 610 -60Z'/%3E %3Cpath fill='%2318291A' d='M380 760C420 650 560 600 660 640C760 680 780 740 760 800Z'/%3E %3C/svg%3E")!important}
+html.pixel body *{font-variation-settings:normal!important}
+html.pixel .h{font-family:"Google Sans Flex",Roboto,Arial,sans-serif!important;font-weight:700;letter-spacing:-.02em}
+html.pixel .card,html.pixel .tile,html.pixel .hero,html.pixel .card + .card,html.pixel .tuile,html.pixel .pn-item{border-radius:28px!important;box-shadow:none!important}
+html.pixel .day,html.pixel .j{border-radius:20px!important;box-shadow:none!important}
+html.pixel .scene,html.pixel .chip,html.pixel .tag,html.pixel .demo,html.pixel .alert,html.pixel .vigi,html.pixel .lum{border-radius:999px!important;box-shadow:none!important}
+/* Toucher : le bouton change de forme (pilule → carré arrondi), signature Material 3 Expressive */
+html.pixel .scene,html.pixel .bt,html.pixel .lum,html.pixel .tab,html.pixel .grand-bouton,html.pixel .second,html.pixel .reprise{-webkit-transition:border-radius .18s ease,-webkit-transform .15s;transition:border-radius .18s ease,transform .15s}
+html.pixel .scene:active,html.pixel .lum:active,html.pixel .grand-bouton:active,html.pixel .second:active,html.pixel .reprise:active{border-radius:16px!important}
+html.pixel .bt:active{border-radius:22px!important}
+
+/* Dans le cadre : les formes du fond sont dessinées une seule fois par l'écran principal (continues jusqu'à la barre du bas) */
+html.pixel.encadre,html.pixel.encadre.nuit,html.pixel.encadre body,html.pixel.encadre.nuit body,html.pixel.encadre .grille,html.pixel.encadre.nuit .grille{background:transparent!important;background-image:none!important}
+html.pixel body.immersif{background:transparent!important;background-image:none!important}
+/* Page cachée (autre onglet ou veille) : animations en pause, rien à recalculer */
+/* Repos : les signaux « en direct » et la vigilance jaune s'animent quand la page arrive, puis 6 s par minute.
+   Entre-temps l'image est fixe : le cadre n'a plus rien à redessiner (les alertes orange/rouge et les bouchons continuent). */
+html[data-calme] .vigi:not(.orange):not(.rouge):after,html[data-calme] .vigi:not(.orange):not(.rouge) svg,html[data-calme] .live,html[data-calme] .live:after,html[data-calme] .tr-live,html[data-calme] .tm-direct:not(.bouchons):after{-webkit-animation:none!important;animation:none!important}
+/* Style Pixel : une seule police partout (Fraunces n'y est plus chargée, les chiffres retombaient en Arial) */
+html.pixel body *{font-family:"Google Sans Flex",Roboto,Arial,sans-serif!important}
+html{touch-action:manipulation}
+html.cachee *,html.cachee *:before,html.cachee *:after{-webkit-animation-play-state:paused!important;animation-play-state:paused!important}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="label entete"><span id="titre">Cinémas Studio · Tours</span><span class="demo" id="demo" style="display:none">exemple</span><span class="droite" id="droite"></span></div>
+  <div class="jours" id="jours"></div>
+  <div class="zone" id="zone"><div class="films" id="films"></div><div class="bas" id="bas"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M6 13l6 6 6-6"/></svg><span id="basTx"></span></div></div>
+  <div class="fond" id="fond"></div><div class="fiche" id="fiche"></div>
+</div>
+
+<script>
+/* Heure de Paris quel que soit le fuseau réglé sur l'appareil (le cadre peut se croire à New York…).
+   Si le fuseau de l'appareil n'est pas celui de Paris, les méthodes « locales » de Date sont recalculées
+   pour Paris (heure d'été : du dernier dimanche de mars au dernier dimanche d'octobre, à 1 h UTC). */
+(function(){
+  var D = Date, P0 = D.prototype, MIN = 60000;
+  function dimanche(y, m){ var d = new D(D.UTC(y, m + 1, 0, 1)); return d.getTime() - d.getUTCDay() * 86400000; }
+  function off(t){ var y = new D(t).getUTCFullYear(); return t >= dimanche(y, 2) && t < dimanche(y, 9) ? 120 : 60; }
+  var now = D.now();
+  if (new D(now).getTimezoneOffset() === -off(now) && new D(now + 182 * 86400000).getTimezoneOffset() === -off(now + 182 * 86400000)) return;
+  var uGet = {}, n = ['FullYear', 'Month', 'Date', 'Day', 'Hours', 'Minutes', 'Seconds', 'Milliseconds'], i;
+  for (i = 0; i < n.length; i++) uGet[n[i]] = P0['getUTC' + n[i]];
+  function loc(t){ return new D(t + off(t) * MIN); }                        // « heure de Paris » rangée dans les champs UTC
+  function reel(l){ return l - off(l - off(l) * MIN) * MIN; }              // et retour à l'instant réel
+  function getter(k){ return function(){ var t = this.getTime(); return isNaN(t) ? NaN : uGet[k].call(loc(t)); }; }
+  function setter(k){ var s = P0['setUTC' + k]; return function(){ var t = this.getTime(); if (isNaN(t)) return NaN; var v = loc(t); s.apply(v, arguments); return this.setTime(reel(v.getTime())); }; }
+  for (i = 0; i < n.length; i++) { P0['get' + n[i]] = getter(n[i]); if (n[i] !== 'Day') P0['set' + n[i]] = setter(n[i]); }
+  P0.getTimezoneOffset = function(){ var t = this.getTime(); return isNaN(t) ? NaN : -off(t); };
+  function depuis(y, m, d, h, mi, s, ms){ return reel(D.UTC(y, m, d === undefined ? 1 : d, h || 0, mi || 0, s || 0, ms || 0)); }
+  function lire(s){
+    var m = /^(\d{4})-(\d\d)-(\d\d)[T ](\d\d):(\d\d)(?::(\d\d)(?:\.(\d+))?)?$/.exec(s);   // date-heure sans fuseau = heure locale
+    return m ? depuis(+m[1], m[2] - 1, +m[3], +m[4], +m[5], +(m[6] || 0), +((m[7] || '0') + '00').slice(0, 3)) : D.parse(s);
+  }
+  function Paris(a, b, c, d, e, f, g){
+    if (!(this instanceof Paris)) return new D().toString();
+    var k = arguments.length;
+    if (k === 0) return new D();
+    if (k === 1) return new D(typeof a === 'string' ? lire(a) : (a instanceof D ? a.getTime() : a));
+    return new D(depuis(a, b, c, d, e, f, g));
+  }
+  Paris.prototype = P0; Paris.now = D.now; Paris.UTC = D.UTC; Paris.parse = lire;
+  window.Date = Paris;
+})();
+</script>
+<script>
+// Économie : quand la page n'est pas à l'écran, ses animations sont en pause
+var PAGE_ID = (location.pathname.split('/').pop() || '').replace('.html', '');
+var PAGE_VISIBLE = true, PAGE_A_REDESSINER = false, PAGE_MASQUE_T = null;
+/* Animations d'appel : 9 s à l'arrivée sur la page, puis 6 s par minute (voir html[data-calme]) */
+var CALME_T = null;
+function animerUnPeu(ms){
+  var h = document.documentElement; clearTimeout(CALME_T);
+  h.removeAttribute('data-calme');
+  CALME_T = setTimeout(function(){ h.setAttribute('data-calme', '1'); }, ms);
+}
+animerUnPeu(9000);
+setInterval(function(){ if (PAGE_VISIBLE) animerUnPeu(6000); }, 60000);
+window.addEventListener('message', function(e){
+  if (!e.data || e.data.type !== 'actif') return;
+  var vis = e.data.value === PAGE_ID, h = document.documentElement;
+  if (vis === PAGE_VISIBLE && !(vis && PAGE_MASQUE_T)) return;   // rien ne change : pas de recalcul des styles de la page
+  PAGE_VISIBLE = vis;
+  clearTimeout(PAGE_MASQUE_T); PAGE_MASQUE_T = null;
+  // page quittée : ses animations ne s'arrêtent qu'après le fondu (0,6 s), pour ne pas saccader la transition
+  if (!vis) { PAGE_MASQUE_T = setTimeout(function(){ PAGE_MASQUE_T = null; if (!PAGE_VISIBLE && !/\bcachee\b/.test(h.className)) h.className += ' cachee'; }, 700); return; }
+  h.className = h.className.replace(/\s*\bcachee\b/g, '');
+  animerUnPeu(9000);
+  if (PAGE_A_REDESSINER && typeof redessinerSiBesoin === 'function') redessinerSiBesoin();
+  // les relevés réseau attendent la fin du fondu
+  if (typeof surAffichage === 'function') setTimeout(function(){ if (PAGE_VISIBLE) surAffichage(); }, 700);
+});
+
+/* ===================== RÉGLAGES ===================== */
+var CONFIG = { WORKER: 'https://ecran-salon.nico-michon37.workers.dev', NB_JOURS: 10 };
+/* ==================================================== */
+
+function param(n){ var m = new RegExp('[?&]' + n + '=([^&#]*)').exec(location.search); return m ? decodeURIComponent(m[1]) : null; }
+function themeAuto(){ var h = new Date().getHours(); return (h >= 19 || h < 7) ? 'nuit' : 'jour'; }
+// Style visuel du cadre : « organique » (par défaut) ou « pixel » (Material 3 Expressive), choisi dans l'admin
+function styleCadre(){ var s = param('style'); if (s) return s; try { var R = window.parent !== window && window.parent.REGLAGES; if (R && R.theme && R.theme.style) return R.theme.style; } catch (e) {} return 'organique'; }
+function policePixel(){ if (document.getElementById('policePixel')) return; var l = document.createElement('link'); l.id = 'policePixel'; l.rel = 'stylesheet'; l.href = 'https://fonts.googleapis.com/css2?family=Google+Sans+Flex:wght@400..800&display=swap'; document.head.appendChild(l); }
+function classesTheme(t){
+  var h = document.documentElement, px = styleCadre() === 'pixel';
+  if (px) policePixel(); else if (!document.getElementById('policeOrga')) { var lo = document.createElement('link'); lo.id = 'policeOrga'; lo.rel = 'stylesheet'; lo.href = window.POLICE_ORGA; document.head.appendChild(lo); }
+  return (t === 'nuit' ? 'nuit' : '') + (px ? ' pixel' + (window.parent !== window ? ' encadre' : '') : '') + (/\bcachee\b/.test(h.className) ? ' cachee' : '');
+}
+function appliquerTheme(t){ if (!t || t === 'auto') t = themeAuto(); document.documentElement.className = classesTheme(t); }
+appliquerTheme(param('theme'));
+window.addEventListener('message', function(e){ if (e.data && e.data.type === 'theme') appliquerTheme(e.data.value); });
+function signalerToucher(){ if (window.parent !== window) { try { window.parent.postMessage({ type: 'interaction' }, '*'); } catch (err) {} } }
+document.addEventListener('touchstart', signalerToucher, true);
+document.addEventListener('mousedown', signalerToucher, true);
+function $(id){ return document.getElementById(id); }
+var JOURS = ['dimanche', 'lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi'];
+var MOIS = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
+var MOIS_COURTS = ['janv', 'févr', 'mars', 'avr', 'mai', 'juin', 'juil', 'août', 'sept', 'oct', 'nov', 'déc'];
+var CLAP = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="9.5" width="18" height="11" rx="2"/><path d="M3.3 9.5 2.6 6.4 19.9 3l.7 3.1z"/><path d="m7.2 8.6 2.3-3.5M12.8 7.5l2.3-3.5"/></svg>';
+var JC = ['dim.', 'lun.', 'mar.', 'mer.', 'jeu.', 'ven.', 'sam.'];
+var CLE = param('cle'), PROG = null, ERREUR = '', CHOIX = null, TOUCHE_T = 0, FICHE = null;
+function pad(n){ return (n < 10 ? '0' : '') + n; }
+function echapper(t){ return String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
+function cleJour(d){ return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); }
+function jourPlus(n){ var d = new Date(); return new Date(d.getFullYear(), d.getMonth(), d.getDate() + n, 12); }
+function maintenant(){ var d = new Date(); return pad(d.getHours()) + ':' + pad(d.getMinutes()); }
+function duree(m){ return m ? Math.floor(m / 60) + ' h ' + pad(m % 60) : ''; }
+function heureTxt(h){ return (+h.slice(0, 2)) + ' h ' + h.slice(3); }
+function affiche(f){
+  return '<div class="aff">' + CLAP + (f.image ? '<img alt="" onload="this.className=\'ok\'" onerror="this.parentNode.removeChild(this)" src="' + CONFIG.WORKER + '/cinema/affiche?cle=' + encodeURIComponent(CLE) + '&amp;src=' + encodeURIComponent(f.image) + '">' : '') + '</div>';
+}
+function meta(f){ var L = []; if (f.genre) L.push(f.genre); if (f.duree) L.push(duree(f.duree)); if (f.age) L.push('dès ' + f.age + ' ans'); return echapper(L.join(' · ')); }
+// séances d'un film pour un jour ; la prochaine de la journée est mise en avant, les passées sont barrées
+function pastilles(L, auj){
+  var h = '', m = maintenant(), vue = false;
+  for (var i = 0; i < L.length; i++) {
+    var fini = auj && L[i][1] < m, pr = auj && !fini && !vue; if (pr) vue = true;
+    h += '<span class="hr' + (fini ? ' fini' : pr ? ' proch' : '') + '">' + heureTxt(L[i][1]) + (L[i][2] === 'VF' ? '<i>VF</i>' : '') + '</span>';
+  }
+  return h;
+}
+function seancesDu(f, j){ var L = []; for (var i = 0; i < f.seances.length; i++) if (f.seances[i][0] === j) L.push(f.seances[i]); return L; }
+// films encore visibles un jour donné, dans l'ordre de leur prochaine séance
+function filmsDu(j){
+  var auj = j === cleJour(jourPlus(0)), m = maintenant(), res = [];
+  for (var i = 0; i < PROG.films.length; i++) {
+    var L = seancesDu(PROG.films[i], j), p = null;
+    for (var k = 0; k < L.length && !p; k++) if (!auj || L[k][1] >= m) p = L[k][1];
+    if (p) res.push({ i: i, p: p, L: L });
+  }
+  res.sort(function(a, b){ return a.p < b.p ? -1 : a.p > b.p ? 1 : PROG.films[a.i].titre < PROG.films[b.i].titre ? -1 : 1; });
+  return res;
+}
+function poser(el, h){ if (el.getAttribute('data-h') === h) return false; el.innerHTML = h; el.setAttribute('data-h', h); return true; }
+function afficher(){
+  if (!PROG) { poser($('films'), '<div class="msg">' + (ERREUR ? echapper(ERREUR) : 'Chargement du programme…') + '</div>'); return; }
+  var nb = [], i, hj = '', premier = -1;
+  for (i = 0; i < CONFIG.NB_JOURS; i++) { nb[i] = filmsDu(cleJour(jourPlus(i))).length; if (nb[i] && premier < 0) premier = i; }
+  if (CHOIX === null || CHOIX < cleJour(jourPlus(0)) || !TOUCHE_T) CHOIX = cleJour(jourPlus(premier < 0 ? 0 : premier));   // plus rien ce soir : on montre demain
+  var sel = 0;
+  for (i = 0; i < CONFIG.NB_JOURS; i++) {
+    var d = jourPlus(i), c = cleJour(d); if (c === CHOIX) sel = i;
+    hj += '<div class="jr' + (c === CHOIX ? ' on' : '') + (nb[i] ? '' : ' vide') + '" data-j="' + c + '"><span>' + (i === 0 ? 'Auj.' : JC[d.getDay()]) + '</span><b class="h">' + d.getDate() + '</b></div>';
+  }
+  poser($('jours'), hj);
+  var F = filmsDu(CHOIX), auj = sel === 0, D = jourPlus(sel), h = '', vf = false;
+  for (i = 0; i < F.length; i++) {
+    var f = PROG.films[F[i].i], L = F[i].L;
+    if (auj && L.length > 3) L = L.filter(function(s){ return s[1] >= maintenant(); });
+    for (var k = 0; k < L.length; k++) if (L[k][2] === 'VF') vf = true;
+    h += '<div class="film" data-f="' + F[i].i + '">' + affiche(f) + '<div class="f-tx"><div class="f-t">' + echapper(f.titre) + '</div><div class="f-m">' + meta(f) + '</div><div class="hs">' + pastilles(L, auj) + '</div></div></div>';
+  }
+  if (!F.length) h = '<div class="msg">' + (auj ? 'Plus de séance aujourd\'hui.' : 'Programme pas encore publié pour ce jour.<br>Les Studio annoncent leurs séances une à deux semaines à l\'avance.') + '</div>';
+  $('droite').textContent = (auj ? 'Aujourd\'hui' : sel === 1 ? 'Demain' : JOURS[D.getDay()].charAt(0).toUpperCase() + JOURS[D.getDay()].slice(1)) + ' ' + D.getDate() + ' ' + MOIS[D.getMonth()] + ' · ' + F.length + (F.length > 1 ? ' films' : ' film') + (vf ? ' · VF : version française' : '') + (PROG.ancien ? ' · dernier programme connu' : '');
+  if (poser($('films'), h)) $('films').scrollTop = 0;
+  majSuite();
+}
+function majSuite(){
+  var z = $('films'), reste = z.scrollHeight - z.scrollTop - z.clientHeight > 30, c = reste ? 'zone suite' : 'zone';
+  if ($('zone').className !== c) $('zone').className = c;
+  if (reste) { var n = 0, E = z.children, bas = z.scrollTop + z.clientHeight - 60; for (var i = 0; i < E.length; i++) if (E[i].offsetTop > bas - 60) n++; $('basTx').textContent = n > 1 ? n + ' autres films' : 'La suite'; }
+}
+var defilT = null;
+$('films').addEventListener('scroll', function(){ clearTimeout(defilT); defilT = setTimeout(majSuite, 120); });
+function glisser(z, but){
+  var d0 = z.scrollTop, t0 = Date.now(); but = Math.min(but, z.scrollHeight - z.clientHeight);
+  (function pas(){ var p = Math.min(1, (Date.now() - t0) / 380), e = 1 - Math.pow(1 - p, 3); z.scrollTop = d0 + (but - d0) * e; if (p < 1) requestAnimationFrame(pas); else majSuite(); })();
+}
+$('bas').addEventListener('click', function(){ TOUCHE_T = Date.now(); glisser($('films'), $('films').scrollTop + 175 * 3); });
+function remonter(e, attr, fin){ while (e && e !== fin) { if (e.getAttribute && e.getAttribute(attr) !== null) return e.getAttribute(attr); e = e.parentNode; } return null; }
+$('jours').addEventListener('click', function(e){ var j = remonter(e.target, 'data-j', this); if (j) { TOUCHE_T = Date.now(); CHOIX = j; $('films').removeAttribute('data-h'); afficher(); } });
+$('films').addEventListener('click', function(e){ var f = remonter(e.target, 'data-f', this); if (f !== null) ouvrirFiche(+f); });
+function ouvrirFiche(i){
+  var f = PROG.films[i], h = '', vus = {}, auj = cleJour(jourPlus(0)), m = maintenant();
+  TOUCHE_T = Date.now(); FICHE = i;
+  for (var k = 0; k < f.seances.length; k++) {
+    var j = f.seances[k][0]; if (vus[j] || j < auj) continue; vus[j] = 1;
+    var L = seancesDu(f, j); if (j === auj && L[L.length - 1][1] < m) continue;
+    var d = new Date(+j.slice(0, 4), +j.slice(5, 7) - 1, +j.slice(8), 12);
+    h += '<div class="fi-j"><b>' + (j === auj ? 'Aujourd\'hui' : j === cleJour(jourPlus(1)) ? 'Demain' : JOURS[d.getDay()].charAt(0).toUpperCase() + JOURS[d.getDay()].slice(1) + ' ' + d.getDate() + ' ' + MOIS_COURTS[d.getMonth()] + (/^(mai|juin|août|mars)$/.test(MOIS_COURTS[d.getMonth()]) ? '' : '.')) + '</b><div class="hs">' + pastilles(L, j === auj) + '</div></div>';
+  }
+  $('fiche').innerHTML = affiche(f) + '<div class="fi-tx"><div class="fi-t h">' + echapper(f.titre) + '</div><div class="fi-m">' + (f.real ? 'De ' + echapper(f.real) + '<br>' : '') + meta(f) + '</div><div class="fi-l">' + (h || 'Plus de séance.') + '</div></div><div class="fermer" id="fermer">Fermer ✕</div>';
+  $('fiche').className = 'fiche on'; $('fond').className = 'fond on';
+}
+function fermerFiche(){ if (FICHE === null) return; FICHE = null; $('fiche').className = 'fiche'; $('fond').className = 'fond'; }
+$('fond').addEventListener('click', fermerFiche);
+$('fiche').addEventListener('click', function(e){ if (e.target.id === 'fermer') fermerFiche(); });
+function charger(){
+  if (!CLE) { ERREUR = 'Programme indisponible sans le code du cadre.'; afficher(); return; }
+  var x = new XMLHttpRequest();
+  x.open('GET', CONFIG.WORKER + '/cinema?cle=' + encodeURIComponent(CLE), true); x.timeout = 30000;
+  x.onloadend = function(){
+    var j = null; try { j = JSON.parse(x.responseText); } catch (e) {}
+    if (x.status === 200 && j && j.films) { PROG = j; ERREUR = ''; } else if (!PROG) { ERREUR = 'Le programme des Studio est indisponible pour le moment.'; setTimeout(charger, 120000); }
+    if (FICHE === null) afficher();
+  };
+  x.send();
+}
+// de retour sur l'onglet (ou après 3 min sans toucher) : on repart d'aujourd'hui
+function repartir(){ if (Date.now() - TOUCHE_T < 180000) { afficher(); return; } TOUCHE_T = 0; fermerFiche(); afficher(); }
+function surAffichage(){ repartir(); }
+afficher(); charger();
+setInterval(charger, 2 * 3600000);
+setInterval(function(){ if (PAGE_VISIBLE) repartir(); }, 60000);
+
+// Réglages du cadre appliqués tout de suite, avant le premier affichage (l'écran les connaît déjà) :
+// sinon la page s'affichait d'abord avec les réglages par défaut, puis changeait quand l'écran les envoyait
+try {
+  var RG0 = window.parent !== window && window.parent.REGLAGES;
+  if (RG0) window.dispatchEvent(new MessageEvent('message', { data: { type: 'reglages', value: RG0 } }));
+} catch (e) {}
+</script>
+</body>
+</html>

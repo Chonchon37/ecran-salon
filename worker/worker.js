@@ -33,7 +33,7 @@ const FLUX_TR = 'https://data.filbleu.fr/ws-tr/gtfs-rt/opendata/trip-updates';
 const FLUX_ALERTES = 'https://data.filbleu.fr/ws-tr/gtfs-rt/opendata/service-alerts';
 const FLUX_INCIDENTS = 'https://www.filbleu.fr/rss-incident.xml';   // l'info trafic du site filbleu.fr (travaux, déviations…)
 const CACHE_SECONDES = 30;   // les écrans redemandent toutes les 30 s
-const VERSION = '94';   // à changer à chaque mise à jour du code : vide les caches
+const VERSION = '95';   // à changer à chaque mise à jour du code : vide les caches
 
 // Horaires prévus, format compact : "jours" = n° de grille pour chaque jour depuis "debut",
 // chaque ligne "g=" = minutes depuis minuit, écrites en écarts successifs.
@@ -780,7 +780,7 @@ const LUMIERES_MASQUEES = /segment/i;
 /* =====================================================================
    RÉGLAGES (modifiables depuis la page admin, stockés dans Cloudflare KV)
    ===================================================================== */
-const SLIDES_CONNUES = { accueil: 'Accueil', meteo: 'Météo', transports: 'Transports', agenda: 'Agenda', maison: 'Maison', anniversaires: 'Anniversaires', travail: 'Travail', musique: 'Musique' };
+const SLIDES_CONNUES = { accueil: 'Accueil', meteo: 'Météo', transports: 'Transports', agenda: 'Agenda', maison: 'Maison', anniversaires: 'Anniversaires', travail: 'Travail', musique: 'Musique', cinema: 'Cinéma' };
 const REGLAGES_DEFAUT = {
   rotation: {
     pause: 90,
@@ -789,7 +789,8 @@ const REGLAGES_DEFAUT = {
       { id: 'transports', actif: true, duree: 30 }, { id: 'agenda', actif: true, duree: 30 },
       { id: 'maison', actif: true, duree: 30 }, { id: 'anniversaires', actif: true, duree: 30 },
       { id: 'travail', actif: false, onglet: true, duree: 30 },
-      { id: 'musique', actif: false, onglet: true, duree: 30 }
+      { id: 'musique', actif: false, onglet: true, duree: 30 },
+      { id: 'cinema', actif: false, onglet: false, duree: 40 }   // à activer cadre par cadre
     ],
     // Écran fixe selon l'heure (jours : 0 = dimanche … 6 = samedi)
     plages: [{ debut: '07:00', fin: '09:00', jours: [1, 2, 3, 4, 5], page: 'transports' }]
@@ -2240,6 +2241,82 @@ async function actionMaison(env, corps) {
 function repondre(objet, statut, entetes) {
   return new Response(JSON.stringify(objet), { status: statut || 200, headers: entetes });
 }
+/* =====================================================================
+   CINÉMAS STUDIO (Tours) : séances des 10 prochains jours, lues sur la grille publique du site (une page par semaine)
+   ===================================================================== */
+const STUDIO = 'https://www.studiocine.com/';
+const MOIS_FR = { janvier: 1, fevrier: 2, mars: 3, avril: 4, mai: 5, juin: 6, juillet: 7, aout: 8, septembre: 9, octobre: 10, novembre: 11, decembre: 12 };
+const sansAccent = s => String(s).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+function texteHtml(s) {
+  const N = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ', eacute: 'é', egrave: 'è', ecirc: 'ê', agrave: 'à', acirc: 'â', ccedil: 'ç', ocirc: 'ô', icirc: 'î', iuml: 'ï', euml: 'ë', ucirc: 'û', ugrave: 'ù', oelig: 'œ', rsquo: '’', lsquo: '‘', ldquo: '“', rdquo: '”', laquo: '«', raquo: '»', hellip: '…', ndash: '–', mdash: '—' };
+  return String(s || '').replace(/<[^>]*>/g, ' ').replace(/&#x([0-9a-f]+);/gi, (m, h) => String.fromCodePoint(parseInt(h, 16))).replace(/&#(\d+);/g, (m, d) => String.fromCodePoint(+d))
+    .replace(/&([a-z]+);/gi, (m, n) => N[n] || m).replace(/\s+/g, ' ').trim();
+}
+// Une page de la grille → { debut: 'AAAA-MM-JJ', suivante: n° de semaine, films: [...] }
+function lireGrilleStudio(html) {
+  const T = /Semaine du\s+(\d+)\S*\s+(\S+)\s+(\d{4})/i.exec(texteHtml((/<title>([^<]*)/i.exec(html) || [])[1]));
+  if (!T) return null;
+  const mois0 = MOIS_FR[sansAccent(T[2])], annee = +T[3], films = [];
+  const ids = [...html.matchAll(/Week_id=(\d+)/g)].map(m => +m[1]);
+  for (const b of html.split('listing_mod_prog_semaine block').slice(1)) {
+    const h2 = /<h2>([\s\S]*?)<\/h2>/.exec(b); if (!h2) continue;
+    const fin = b.indexOf('infos_seances'), tete = fin > 0 ? b.slice(0, fin) : b, d = /Dur[ée]+e<\/span>\s*:\s*(\d+):(\d+)/i.exec(tete);
+    const legendes = [...tete.matchAll(/<p class="legende_film"[^>]*>([\s\S]*?)<\/p>/g)].map(m => texteHtml(m[1]).replace(/^[\s,]+|[\s,]+$/g, '')).filter(Boolean);
+    const f = { id: (/fiche-film\/([^".#?]+)/.exec(b) || [])[1] || texteHtml(h2[1]), titre: texteHtml(h2[1]), real: texteHtml((/<h3[^>]*>([\s\S]*?)<\/h3>/.exec(tete) || [])[1]).replace(/^de\s+/i, '').replace(/[\s,]+$/, ''),
+      duree: d ? d[1] * 60 + +d[2] : 0, genre: legendes.find(x => !/public|couleur|noir et blanc|ans\b/i.test(x)) || '', age: ((/partir de\s+(\d+)/i.exec(legendes.join(' ')) || [])[1] | 0),
+      image: (/<img src="(assets\/images\/[^"]+)"/.exec(tete) || [])[1] || '', seances: [] };
+    for (const li of (fin > 0 ? b.slice(fin) : '').split('<div class="jour">').slice(1)) {
+      const j = /^\s*\S+\s+(\d+)\S*\s+([^\s<]+)/.exec(texteHtml(li.slice(0, li.indexOf('</div>')))); if (!j) continue;
+      const mois = MOIS_FR[sansAccent(j[2])]; if (!mois) continue;
+      const jour = (annee + (mois < mois0 ? 1 : 0)) + '-' + String(mois).padStart(2, '0') + '-' + String(j[1]).padStart(2, '0');
+      for (const s of li.split('btn_seance').slice(1)) {
+        const h = />\s*(\d{1,2})h(\d\d)/.exec(s); if (!h) continue;
+        f.seances.push([jour, h[1].padStart(2, '0') + ':' + h[2], /picto_seance VF/.test(s) ? 'VF' : 'VO']);
+      }
+    }
+    films.push(f);
+  }
+  return { semaine: T[0], ids, films };
+}
+async function construireCinema(env) {
+  const lire = async chemin => {
+    const r = await fetch(STUDIO + 'grille-des-programmes.html' + chemin, { headers: { 'User-Agent': 'Mozilla/5.0 (cadre familial ecran-salon)', 'Accept-Language': 'fr' } });
+    if (!r.ok) throw new Error('Cinémas Studio ' + r.status);
+    return lireGrilleStudio(await r.text());
+  };
+  try {
+    const p1 = await lire(''); if (!p1 || !p1.films.length) throw new Error('Grille des Studio illisible');
+    const pages = [p1]; let n = Math.max(0, ...p1.ids);
+    // la première page ne pointe que vers la semaine suivante ; deux semaines d'avance suffisent pour 10 jours
+    for (let i = 0; i < 2 && n; i++, n++) { const p = await lire('?Week_id=' + n).catch(() => null); if (!p || !p.films.length || pages.some(x => x.semaine === p.semaine)) break; pages.push(p); }
+    const auj = new Date(Date.now()).toLocaleDateString('sv-SE', { timeZone: 'Europe/Paris' }), t0 = Date.parse(auj + 'T12:00:00Z');
+    const jours = []; for (let i = 0; i < 11; i++) jours.push(new Date(t0 + i * 86400000).toISOString().slice(0, 10));
+    const films = new Map();
+    for (const p of pages) for (const f of p.films) {
+      const g = films.get(f.id) || Object.assign({}, f, { seances: [] });
+      for (const s of f.seances) if (jours.indexOf(s[0]) >= 0 && !g.seances.some(x => x[0] === s[0] && x[1] === s[1] && x[2] === s[2])) g.seances.push(s);
+      films.set(f.id, g);
+    }
+    const res = { maj: Date.now(), lieu: 'Cinémas Studio', films: [...films.values()].filter(f => f.seances.length) };
+    res.films.forEach(f => f.seances.sort((a, b) => (a[0] + a[1] < b[0] + b[1] ? -1 : 1)));
+    await env.REGLAGES.put('cinema-studio', JSON.stringify(res)).catch(() => null);
+    return res;
+  } catch (e) {
+    // site injoignable : dernier programme connu, plutôt qu'une page vide
+    const v = await env.REGLAGES.get('cinema-studio', 'json').catch(() => null);
+    if (v) return Object.assign(v, { ancien: true });
+    throw e;
+  }
+}
+// Affiche servie par le Worker (certificats récents que le vieil Android du cadre ne connaît pas toujours)
+async function afficheCinema(chemin) {
+  const vide = () => new Response('', { status: 404, headers: { 'Access-Control-Allow-Origin': '*' } });
+  if (!/^assets\/images\/[\w%.\/-]+\.(png|jpe?g|webp|gif)$/i.test(chemin) || chemin.indexOf('..') >= 0) return vide();
+  const r = await fetch(STUDIO + chemin, { cf: { cacheTtl: 604800, cacheEverything: true } });
+  if (!r.ok || !/^image\//.test(r.headers.get('Content-Type') || '')) return vide();
+  return new Response(r.body, { headers: { 'Content-Type': r.headers.get('Content-Type'), 'Cache-Control': 'public, max-age=604800', 'Access-Control-Allow-Origin': '*' } });
+}
+
 async function avecCache(cle, secondes, fabriquer, entetes, ctx) {
   const cache = caches.default, req = new Request('https://cache.ecran-salon.local/v' + VERSION + '/' + cle);
   const enCache = await cache.match(req);
@@ -2603,6 +2680,8 @@ export default {
         if (rep && rep.ok !== false && (corps.action === 'playlist' || corps.action === 'radio')) await noterDerniere(env, corps).catch(() => null);
         return repondre(rep, 200, entetes);
       }
+      if (chemin === '/cinema') return await avecCache('cinema', 7200, () => construireCinema(env), entetes, ctx);
+      if (chemin === '/cinema/affiche') return await afficheCinema(url.searchParams.get('src') || '');
       if (chemin === '/vigilance') return await avecCache('vigilance-' + env.CADRE, 300, async () => {
         // Météo-France en direct si la clé est là (repli sur Home Assistant en cas d'échec)
         if (env.MF_VIGILANCE_CLE) { try { return await construireVigilanceMF(env); } catch (e) { if (!env.HA_URL) return { maj: Date.now(), trouve: false, erreur: String(e.message || e) }; } }

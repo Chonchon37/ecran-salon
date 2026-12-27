@@ -505,7 +505,7 @@ button.discret{background:transparent;color:var(--muted);padding:8px 10px;font-s
 
 <script>
 const WORKER = 'https://ecran-salon.nico-michon37.workers.dev';
-const NOMS_SLIDES = { accueil: 'Accueil', meteo: 'Météo', transports: 'Transports', agenda: 'Agenda', maison: 'Maison', anniversaires: 'Anniversaires', travail: 'Travail 💼', musique: 'Musique 🎵' };
+const NOMS_SLIDES = { accueil: 'Accueil', meteo: 'Météo', transports: 'Transports', agenda: 'Agenda', maison: 'Maison', anniversaires: 'Anniversaires', travail: 'Travail 💼', musique: 'Musique 🎵', cinema: 'Cinéma Studio 🎬' };
 // Arrêts suivis par le cadre affiché (lus sur le Worker) ; par défaut ceux du cadre principal
 let TR_CONFIG = [{ id: 'A', ligne: 'A', type: 'tram', arret: 'Monconseil', direction: 'Jean Monnet' }, { id: '2', ligne: '2', type: 'bus', arret: 'Maréchal Juin', direction: 'CHU Trousseau' }];
 const nomArret = e => (e.type === 'tram' ? 'Tram ' : 'Bus ') + e.ligne + ' · ' + e.arret + (e.direction ? ' → ' + e.direction : '');
