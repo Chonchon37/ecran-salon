@@ -35,6 +35,7 @@ body{color:var(--ink);font-family:Figtree,Roboto,"Segoe UI",Arial,sans-serif;fon
 .jr.on{background:var(--accent);color:var(--on-ink);border-radius:35px}
 .jr.on span{color:inherit;opacity:.85}
 .jr.vide{opacity:.4}
+.jr.vide.on{opacity:1}
 .zone{position:relative;flex:1;min-height:0;margin-top:14px}
 .films{position:absolute;left:0;top:0;right:0;bottom:0;overflow-y:auto;overflow-x:hidden;-webkit-overflow-scrolling:touch;scrollbar-width:none;padding-bottom:8px;box-sizing:border-box;display:flex;flex-wrap:wrap;align-content:flex-start}
 .films::-webkit-scrollbar{display:none}
@@ -51,10 +52,10 @@ body{color:var(--ink);font-family:Figtree,Roboto,"Segoe UI",Arial,sans-serif;fon
 .hs{display:flex;flex-wrap:wrap;margin-top:auto;max-height:68px;overflow:hidden}
 .hr{height:30px;line-height:30px;margin:4px 6px 0 0;padding:0 10px;border-radius:15px;background:var(--card2);font-size:17px;font-weight:700;white-space:nowrap}
 .hr i{font-style:normal;font-size:12px;font-weight:700;margin-left:5px;color:var(--p2)}
-.hr.proch{background:var(--c-actif,var(--accent));color:var(--ink)}
+.hr.proch{background:var(--accent);color:var(--on-ink)}
+html.pixel .hr.proch{background:var(--c-actif);color:var(--ink)}
+.hr.proch i{color:inherit}
 .hr.fini{opacity:.38;text-decoration:line-through}
-.voile{position:absolute;left:0;right:0;bottom:0;height:64px;pointer-events:none;opacity:0;transition:opacity .2s}
-.zone.suite .voile{opacity:1}
 .bas{position:absolute;right:0;bottom:8px;height:52px;padding:0 22px 0 18px;border-radius:26px;background:var(--accent);color:var(--on-ink);font-size:18px;font-weight:700;display:none;align-items:center;cursor:pointer}
 .zone.suite .bas{display:flex}
 .bas svg{width:22px;height:22px;margin-right:8px}
@@ -260,7 +261,8 @@ function echapper(t){ return String(t).replace(/&/g, '&amp;').replace(/</g, '&lt
 function cleJour(d){ return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); }
 function jourPlus(n){ var d = new Date(); return new Date(d.getFullYear(), d.getMonth(), d.getDate() + n, 12); }
 function maintenant(){ var d = new Date(); return pad(d.getHours()) + ':' + pad(d.getMinutes()); }
-function duree(m){ return m ? Math.floor(m / 60) + ' h ' + pad(m % 60) : ''; }
+function duree(m){ return !m ? '' : m < 60 ? m + ' min' : Math.floor(m / 60) + ' h ' + pad(m % 60); }
+function quant(d){ return d.getDate() === 1 ? '1er' : d.getDate(); }
 function heureTxt(h){ return (+h.slice(0, 2)) + ' h ' + h.slice(3); }
 function affiche(f){
   return '<div class="aff">' + CLAP + (f.image ? '<img alt="" onload="this.className=\'ok\'" onerror="this.parentNode.removeChild(this)" src="' + CONFIG.WORKER + '/cinema/affiche?cle=' + encodeURIComponent(CLE) + '&amp;src=' + encodeURIComponent(f.image) + '">' : '') + '</div>';
@@ -307,7 +309,7 @@ function afficher(){
     h += '<div class="film" data-f="' + F[i].i + '">' + affiche(f) + '<div class="f-tx"><div class="f-t">' + echapper(f.titre) + '</div><div class="f-m">' + meta(f) + '</div><div class="hs">' + pastilles(L, auj) + '</div></div></div>';
   }
   if (!F.length) h = '<div class="msg">' + (auj ? 'Plus de séance aujourd\'hui.' : 'Programme pas encore publié pour ce jour.<br>Les Studio annoncent leurs séances une à deux semaines à l\'avance.') + '</div>';
-  $('droite').textContent = (auj ? 'Aujourd\'hui' : sel === 1 ? 'Demain' : JOURS[D.getDay()].charAt(0).toUpperCase() + JOURS[D.getDay()].slice(1)) + ' ' + D.getDate() + ' ' + MOIS[D.getMonth()] + ' · ' + F.length + (F.length > 1 ? ' films' : ' film') + (vf ? ' · VF : version française' : '') + (PROG.ancien ? ' · dernier programme connu' : '');
+  $('droite').textContent = (auj ? 'Aujourd\'hui' : sel === 1 ? 'Demain' : JOURS[D.getDay()].charAt(0).toUpperCase() + JOURS[D.getDay()].slice(1)) + ' ' + quant(D) + ' ' + MOIS[D.getMonth()] + (F.length ? ' · ' + F.length + (F.length > 1 ? ' films' : ' film') : '') + (vf ? ' · VF : version française' : '') + (PROG.ancien ? ' · dernier programme connu' : '');
   if (poser($('films'), h)) $('films').scrollTop = 0;
   majSuite();
 }
@@ -333,7 +335,7 @@ function ouvrirFiche(i){
     var j = f.seances[k][0]; if (vus[j] || j < auj) continue; vus[j] = 1;
     var L = seancesDu(f, j); if (j === auj && L[L.length - 1][1] < m) continue;
     var d = new Date(+j.slice(0, 4), +j.slice(5, 7) - 1, +j.slice(8), 12);
-    h += '<div class="fi-j"><b>' + (j === auj ? 'Aujourd\'hui' : j === cleJour(jourPlus(1)) ? 'Demain' : JOURS[d.getDay()].charAt(0).toUpperCase() + JOURS[d.getDay()].slice(1) + ' ' + d.getDate() + ' ' + MOIS_COURTS[d.getMonth()] + (/^(mai|juin|août|mars)$/.test(MOIS_COURTS[d.getMonth()]) ? '' : '.')) + '</b><div class="hs">' + pastilles(L, j === auj) + '</div></div>';
+    h += '<div class="fi-j"><b>' + (j === auj ? 'Aujourd\'hui' : j === cleJour(jourPlus(1)) ? 'Demain' : JOURS[d.getDay()].charAt(0).toUpperCase() + JOURS[d.getDay()].slice(1) + ' ' + quant(d) + ' ' + MOIS_COURTS[d.getMonth()] + (/^(mai|juin|août|mars)$/.test(MOIS_COURTS[d.getMonth()]) ? '' : '.')) + '</b><div class="hs">' + pastilles(L, j === auj) + '</div></div>';
   }
   $('fiche').innerHTML = affiche(f) + '<div class="fi-tx"><div class="fi-t h">' + echapper(f.titre) + '</div><div class="fi-m">' + (f.real ? 'De ' + echapper(f.real) + '<br>' : '') + meta(f) + '</div><div class="fi-l">' + (h || 'Plus de séance.') + '</div></div><div class="fermer" id="fermer">Fermer ✕</div>';
   $('fiche').className = 'fiche on'; $('fond').className = 'fond on';

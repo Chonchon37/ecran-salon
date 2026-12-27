@@ -2262,7 +2262,7 @@ function lireGrilleStudio(html) {
     const h2 = /<h2>([\s\S]*?)<\/h2>/.exec(b); if (!h2) continue;
     const fin = b.indexOf('infos_seances'), tete = fin > 0 ? b.slice(0, fin) : b, d = /Dur[ée]+e<\/span>\s*:\s*(\d+):(\d+)/i.exec(tete);
     const legendes = [...tete.matchAll(/<p class="legende_film"[^>]*>([\s\S]*?)<\/p>/g)].map(m => texteHtml(m[1]).replace(/^[\s,]+|[\s,]+$/g, '')).filter(Boolean);
-    const f = { id: (/fiche-film\/([^".#?]+)/.exec(b) || [])[1] || texteHtml(h2[1]), titre: texteHtml(h2[1]), real: texteHtml((/<h3[^>]*>([\s\S]*?)<\/h3>/.exec(tete) || [])[1]).replace(/^de\s+/i, '').replace(/[\s,]+$/, ''),
+    const f = { id: (/fiche-film\/([^".#?]+)/.exec(b) || [])[1] || texteHtml(h2[1]), titre: texteHtml(h2[1]), real: texteHtml((/<h3[^>]*>([\s\S]*?)<\/h3>/.exec(tete) || [])[1]).replace(/^de\s+/i, '').replace(/^films?\s+d.animation\s+(?:de\s+|d.)/i, '').replace(/[\s,]+$/, ''),
       duree: d ? d[1] * 60 + +d[2] : 0, genre: legendes.find(x => !/public|couleur|noir et blanc|ans\b/i.test(x)) || '', age: ((/partir de\s+(\d+)/i.exec(legendes.join(' ')) || [])[1] | 0),
       image: (/<img src="(assets\/images\/[^"]+)"/.exec(tete) || [])[1] || '', seances: [] };
     for (const li of (fin > 0 ? b.slice(fin) : '').split('<div class="jour">').slice(1)) {
