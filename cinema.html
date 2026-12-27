@@ -267,7 +267,7 @@ function heureTxt(h){ return (+h.slice(0, 2)) + ' h ' + h.slice(3); }
 function affiche(f){
   return '<div class="aff">' + CLAP + (f.image ? '<img alt="" onload="this.className=\'ok\'" onerror="this.parentNode.removeChild(this)" src="' + CONFIG.WORKER + '/cinema/affiche?cle=' + encodeURIComponent(CLE) + '&amp;src=' + encodeURIComponent(f.image) + '">' : '') + '</div>';
 }
-function meta(f){ var L = []; if (f.genre) L.push(f.genre); if (f.duree) L.push(duree(f.duree)); if (f.age) L.push('dès ' + f.age + ' ans'); return echapper(L.join(' · ')); }
+function meta(f, tout){ var L = [], g = f.genre.split(/\s*,\s*/); if (g[0]) L.push(tout ? g.join(', ') : g[0]); if (f.duree) L.push(duree(f.duree)); if (f.age) L.push('dès ' + f.age + ' ans'); return echapper(L.join(' · ')); }
 // séances d'un film pour un jour ; la prochaine de la journée est mise en avant, les passées sont barrées
 function pastilles(L, auj){
   var h = '', m = maintenant(), vue = false;
@@ -337,7 +337,7 @@ function ouvrirFiche(i){
     var d = new Date(+j.slice(0, 4), +j.slice(5, 7) - 1, +j.slice(8), 12);
     h += '<div class="fi-j"><b>' + (j === auj ? 'Aujourd\'hui' : j === cleJour(jourPlus(1)) ? 'Demain' : JOURS[d.getDay()].charAt(0).toUpperCase() + JOURS[d.getDay()].slice(1) + ' ' + quant(d) + ' ' + MOIS_COURTS[d.getMonth()] + (/^(mai|juin|août|mars)$/.test(MOIS_COURTS[d.getMonth()]) ? '' : '.')) + '</b><div class="hs">' + pastilles(L, j === auj) + '</div></div>';
   }
-  $('fiche').innerHTML = affiche(f) + '<div class="fi-tx"><div class="fi-t h">' + echapper(f.titre) + '</div><div class="fi-m">' + (f.real ? 'De ' + echapper(f.real) + '<br>' : '') + meta(f) + '</div><div class="fi-l">' + (h || 'Plus de séance.') + '</div></div><div class="fermer" id="fermer">Fermer ✕</div>';
+  $('fiche').innerHTML = affiche(f) + '<div class="fi-tx"><div class="fi-t h">' + echapper(f.titre) + '</div><div class="fi-m">' + (f.real ? 'De ' + echapper(f.real) + '<br>' : '') + meta(f, true) + '</div><div class="fi-l">' + (h || 'Plus de séance.') + '</div></div><div class="fermer" id="fermer">Fermer ✕</div>';
   $('fiche').className = 'fiche on'; $('fond').className = 'fond on';
 }
 function fermerFiche(){ if (FICHE === null) return; FICHE = null; $('fiche').className = 'fiche'; $('fond').className = 'fond'; }
